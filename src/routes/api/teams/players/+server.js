@@ -4,6 +4,7 @@ import { createPlayerManager } from '#lib/server/playerManager.js';
 import { createPlayerAccessControl } from '#lib/server/playerAccessControl.js';
 import { createDisciplineManager } from '#lib/server/discipline.js';
 import { validateLeagueForAPI } from '#lib/server/league.js';
+import { appEvents } from '#lib/server/events.js';
 import {
     validateDateParameter,
     parseRequestBody,
@@ -84,11 +85,26 @@ export const DELETE = async ({ request, url, locals }) => {
             // Leagues without discipline have no no-shows, so it falls back to a plain remove.
             const effectiveAction =
                 action === 'no-show' && settings.discipline?.enabled === false ? 'remove' : action;
-            await playerManager.removePlayerFromTeam(
+            const result = await playerManager.removePlayerFromTeam(
                 nameValidation.sanitizedName,
                 bodyParseResult.data.teamName,
                 effectiveAction
             );
+
+            // Only a plain remove is a dropout: moving to the waiting list shuffles teams or
+            // parks a latecomer, and a no-show is an on-the-day absentee, not news for the group.
+            if (action === 'remove') {
+                appEvents.emit('player.removed', {
+                    leagueId,
+                    date: dateValidation.date,
+                    playerName: nameValidation.sanitizedName,
+                    wasAvailable: result.previous.location === 'available',
+                    team: result.previous.teamName ?? null,
+                    availableCount: result.players.available.length,
+                    playerLimit: settings[dateValidation.date]?.playerLimit || settings.playerLimit,
+                    nextOnWaitingList: result.players.waitingList[0] ?? null
+                });
+            }
         } else {
             // Player is unassigned/waiting - use simple removePlayer for complete removal
             await playerManager.removePlayer(nameValidation.sanitizedName);

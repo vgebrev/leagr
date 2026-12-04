@@ -1151,16 +1151,23 @@ export class PlayerManager {
      * Remove a player from a specific team and optionally move to waiting list or remove completely.
      * 'no-show' removes completely like 'remove', but is open to every player so those
      * present on the day can clear out absentees without an admin.
+     *
+     * Also returns where the player was before removal (`previous`), as `removePlayer` does.
      * @param {string} playerName
      * @param {string} teamName
      * @param {'waitingList' | 'unassign' | 'remove' | 'no-show'} action
+     * @returns {Promise<{players: PlayersData, teams: TeamsData, previous: PlayerLocation}>}
      */
     async removePlayerFromTeam(playerName, teamName, action = 'waitingList') {
-        return await this.executeTransaction((state) => {
+        // A holder rather than a `let` - see removePlayer.
+        /** @type {{location: PlayerLocation | null}} */
+        const prior = { location: null };
+        const result = await this.executeTransaction((state) => {
             const location = state.getPlayerLocation(playerName);
             if (!location.location) {
                 throw new PlayerError(`Player ${playerName} is not registered.`, 400);
             }
+            prior.location = location;
 
             if (!location.isAssigned || location.teamName !== teamName) {
                 throw new PlayerError(
@@ -1204,6 +1211,9 @@ export class PlayerManager {
             newState.validateState();
             return newState;
         });
+        // The transaction throws if the player is not on the team, so this is always set.
+        const previous = prior.location ?? { location: null, isAssigned: false };
+        return { ...result, previous };
     }
 
     /**
