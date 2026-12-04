@@ -36,6 +36,21 @@ export function setCaptureState(state) {
 }
 
 /**
+ * How long the recording lingers on the finished draw, so viewers can read the final teams.
+ * The service steps the page's (fake) clock, so this costs render time, not a real wait.
+ */
+export const FINAL_TEAMS_HOLD_MS = 8000;
+
+/**
+ * Report the recording done after `holdMs`.
+ * @param {number} holdMs
+ * @returns {void}
+ */
+export function finishCaptureAfter(holdMs) {
+    setTimeout(() => setCaptureState('done'), holdMs);
+}
+
+/**
  * Every team-logo URL the page can show: the replay's flying logo (256) and the team
  * tables' watermark (512). Must stay in step with DrawReplay.svelte and TeamTable.svelte.
  * @param {string[]} teamNames
