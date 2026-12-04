@@ -163,6 +163,7 @@ MAILGUN_API_KEY=your-mailgun-api-key
 MAILGUN_DOMAIN=your-mailgun-domain.com
 BODY_SIZE_LIMIT=6291456
 LOG_LEVEL=info
+TZ=Africa/Johannesburg
 OPENAI_API_KEY=sk-...
 ENV
 chmod 600 leagr.env
@@ -212,6 +213,7 @@ those headers, so bind it to loopback and point the proxy at `127.0.0.1` explici
 - `LOGS_DIR`: Directory path for application logs (default: /app/logs). Mount as volume for persistent logs
 - `LOG_LEVEL`: The level of logging messages to keep in the application log. Possible values: debug, info, warn, or error (default: info)
 - `OPENAI_API_KEY`: An active OpenAI API Key for team logo generation
+- `TZ`: IANA time zone of your league, e.g. `Africa/Johannesburg`. League time controls (registration window, team draw time, session lock) are wall-clock times that the server evaluates in the container's time zone. The image defaults to UTC, so without this every server-side window is shifted by your UTC offset (the browser still shows the right times, which hides the problem). `deploy.sh` sets it from `APP_TZ` in `deploy.env`
 
 **Notes:**
 

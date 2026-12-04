@@ -94,12 +94,17 @@ trap cleanup_local_env_file EXIT
     echo "MAILGUN_DOMAIN=${MAILGUN_DOMAIN}"
     echo "BODY_SIZE_LIMIT=${BODY_SIZE_LIMIT}"
     echo "LOG_LEVEL=${LOG_LEVEL}"
+    [[ -n "$APP_TZ" ]] && echo "TZ=${APP_TZ}"
     [[ -n "$PLAYER_OWNER_SALT" ]] && echo "PLAYER_OWNER_SALT=${PLAYER_OWNER_SALT}"
     if [[ -n "$OPENAI_API_KEY" ]]; then
         echo "OPENAI_API_KEY=${OPENAI_API_KEY}"
         echo "OPENAI_MODEL=${OPENAI_MODEL}"
     fi
 } > "$LOCAL_ENV_FILE"
+
+if [[ -z "$APP_TZ" ]]; then
+    print_warning "APP_TZ not set - the container runs on UTC and server-side time windows shift by your UTC offset"
+fi
 
 if [[ -z "$OPENAI_API_KEY" ]]; then
     print_warning "OPENAI_API_KEY not set - AI team-logo generation will be disabled"
