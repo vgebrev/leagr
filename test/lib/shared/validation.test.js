@@ -370,6 +370,13 @@ describe('Other Validation Functions', () => {
             expect(isValidSubdomain('-abc')).toBe(false); // starts with hyphen
             expect(isValidSubdomain('abc-')).toBe(false); // ends with hyphen
         });
+
+        // Leagues live in data/{subdomain}/, so a non-league directory under DATA_DIR
+        // must never be claimable as a league (or resolvable from a Host header).
+        it('should reject names of non-league data directories', () => {
+            expect(isValidSubdomain('whatsapp-auth')).toBe(false);
+            expect(isValidSubdomain('WhatsApp-Auth')).toBe(false);
+        });
     });
 
     describe('generateAccessCode', () => {

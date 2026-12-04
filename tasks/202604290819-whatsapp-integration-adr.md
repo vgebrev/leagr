@@ -51,6 +51,9 @@ of the teams.
 - Automatic team draw at `teamDrawTime`. The scheduler makes this easy to add later, and it is a
   product decision, not a technical one.
 - Inbound messages and bot commands, direct messages to players, other channels.
+- Game scheduling and the **fixtures screenshot** (rounds 1–3 for all teams), which the admin
+  currently posts after scheduling. It is the natural next step: a `games.scheduled` event plus
+  one more capture target, with no new infrastructure.
 
 ---
 
@@ -166,8 +169,9 @@ listTargets(); // group display names
 | `WHATSAPP_AUTH_PATH`       | `data/whatsapp-auth/` | Baileys auth state directory                                                             |
 | `WHATSAPP_DEV_DESTINATION` | —                     | E.164 number. When set, every send goes here instead of the group, with a warning logged |
 
-`whatsapp-auth` sits next to the league directories under `DATA_DIR`. Add it to
-`reservedLeagueNames.js` so no league can claim that subdomain. Anything that enumerates leagues
+`whatsapp-auth` sits next to the league directories under `DATA_DIR`, so it is in
+`reservedLeagueNames.js` (done 2026-12-04). No league can claim that subdomain, and a request
+for `whatsapp-auth.<domain>` does not resolve to it as a league. Anything that enumerates leagues
 from `DATA_DIR` (the scheduler) must skip it.
 
 ### Pairing
@@ -250,7 +254,7 @@ Raises time-based events. v1 raises only `registration.opened`. `teamDraw.opened
 - **Leagues with nothing configured cost one settings read per minute.** Fine at the current
   scale.
 
-### Time zone (verified 2026-12-04: production runs on UTC)
+### Time zone (verified 2026-12-04: production runs on UTC; fixed in 2.31.2)
 
 The client correctly blocks signups before 07:00 SAST. But that check runs **only in the
 browser**. The server's time-window checks run on the **container's** clock:
@@ -297,15 +301,18 @@ container:
 
 ### Shape
 
-- `capture/` at the repo root: its own `package.json`, `Dockerfile` (official Playwright image
-  pinned by digest, plus `apt-get install ffmpeg`) and a ~150-line Node HTTP server. The
-  soundtrack is mounted, not built in (see [Soundtrack library](#soundtrack-library)).
+- `capture/` at the repo root: its own `package.json`, `Dockerfile` and a ~150-line Node HTTP
+  server. The soundtrack is mounted, not built in (see [Soundtrack library](#soundtrack-library)).
+- **Image: not the official Playwright image.** That is 3.65 GB, with every browser. Build on the
+  same pinned `node:24-bookworm-slim` as the app's `prod-deps` stage, add `playwright-core`
+  (exact pin), `npx playwright install --with-deps --only-shell chromium` (headless shell only),
+  and `ffmpeg`. Measured in the spike: **1.54 GB, 404 MB gzipped**. Headless shell records video
+  fine.
 - **Generic API.** It knows nothing about Leagr:
 
     ```
     POST /capture
-    { url, kind: 'video' | 'image', viewport, localStorage?: Record<string,string>,
-      extraHeaders?: Record<string,string>, doneSelector, timeoutMs, soundtrack?: boolean }
+    { url, kind: 'video' | 'image', viewport, doneSelector, timeoutMs, soundtrack?: boolean }
     → 200 video/mp4 | image/png   (body is the file)
     ```
 
@@ -316,9 +323,10 @@ container:
 - **One job at a time** inside the container (a simple queue). Draws are weekly, so throughput
   does not matter, and memory does.
 - `src/lib/server/capture.js` is the app-side client. `recordDrawReplay(leagueId, date)` and
-  `screenshotTeams(leagueId, date)` build the request: URL, the league access code in
-  `localStorage[\`${leagueId}/accessCode\`]` (the same thing a user's browser holds, so the app
-  needs no new auth path), and the selectors.
+  `screenshotTeams(leagueId, date)` build the request: the URL and the selectors. The URL comes
+  from the same link builder as the messages, so it carries `&code=`. `+layout.js` stores the code
+  and the browser is logged in, exactly as when a player opens a shared link. The app needs no new
+  auth path, and the capture service needs no Leagr-specific options (the spike confirmed this).
 
 ### Reaching the app: the public URL (decided 2026-12-04)
 
@@ -335,10 +343,11 @@ The internal route (`http://leagr:3000`) was rejected because it fails all three
 The URL is built by the same helper that builds the links in messages (from `APP_URL` plus the
 league subdomain), so dev and prod differ only in `APP_URL`.
 
-The one dependency is **hairpin access**: a container on the Windows host must reach the host's
-own public hostname. Prove this in the Phase 0 spike. If Docker Desktop cannot hairpin, the
-fallback is to point the league hostnames at the host from inside the capture container
-(`--add-host pirates.leagr.co.za:host-gateway`), still going through IIS.
+The one dependency was **hairpin access**: a container on the Windows host reaching the host's
+own public hostname. **Proven 2026-12-04:** a container on the production host resolved
+`pirates.leagr.co.za` to the public IP, and came back in through IIS/ARR with a 200. The league
+resolved, `?code=` logged it in, the `secure` `_ls` cookie was stored, and no request failed. No
+`--add-host` fallback is needed.
 
 The app still reaches the capture service directly (`http://leagr-capture:3000` on a shared Docker
 network), because that direction has none of these constraints. The capture container publishes
@@ -369,7 +378,10 @@ Each video gets a random background track, as the manual clips do today.
 
 - `/teams` gains a **capture mode** (`?capture=1`): auto-plays the existing draw replay at a fixed
   pace, hides interactive chrome, and sets `data-capture-done` on `<body>` when the animation
-  ends. For the screenshot, it is set once every logo `<img>` has loaded. This reuses the real
+  ends. For the screenshot, it is set once every team's logo has loaded. **Logos are CSS
+  background watermarks, not `<img>` elements** (the spike found zero `<img>` tags on `/teams`),
+  so capture mode must preload each logo URL itself (`new Image()`, await `decode()`) before
+  setting the flag. Waiting for network idle is not enough. This reuses the real
   page, so the clip looks like the ones made by hand today.
 - No other route changes.
 
@@ -384,14 +396,37 @@ replay under about 60 s. Recordings run well under the cap.
 
 Subscribes at startup (from `hooks.server.js` init, after `whatsapp.init()`):
 
-| Event                 | Guard                                                                       | Action                                                                                                                                                                   |
-| --------------------- | --------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `registration.opened` | league `whatsapp.enabled` + `notifications.registrationOpen`                | text with `https://{league}.leagr.co.za/players?date=…`                                                                                                                  |
-| `teams.drawn`         | `notifications.drawReplay`, **no `notificationsSent.drawMedia` marker yet** | Write the marker, then `capture.recordDrawReplay` → send video; `capture.screenshotTeams` → send image. Each half independent: a failed video still sends the screenshot |
-| `player.removed`      | `notifications.playerRemoved`, `wasAvailable` or `team`, session not ended  | text: see [Player removed](#player-removed-decided-2026-12-04)                                                                                                           |
+| Event                 | Guard                                                                       | Action                                                                                                                                |
+| --------------------- | --------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------- |
+| `registration.opened` | league `whatsapp.enabled` + `notifications.registrationOpen`                | text with `https://{league}.leagr.co.za/players?date=…`                                                                               |
+| `teams.drawn`         | `notifications.drawReplay`, **no `notificationsSent.drawMedia` marker yet** | Write the marker, then video, then teams screenshot 60–90 s later. See [Draw media sequence](#draw-media-sequence-decided-2026-12-04) |
+| `player.removed`      | `notifications.playerRemoved`, `wasAvailable` or `team`, session not ended  | text: see [Player removed](#player-removed-decided-2026-12-04)                                                                        |
 
 All failures are logged with `leagueId`, `date` and the event, and never retried automatically
 in v1. The admin can always post by hand, which is today's workflow.
+
+### Draw media sequence (decided 2026-12-04)
+
+This mirrors the manual workflow. The replay clip goes first, then a static image of the teams
+about a minute later, so the clip is watched before the answer is given away.
+
+1. `teams.drawn` arrives (logos settled) and the first-draw marker is written.
+2. Capture the replay video, then the teams screenshot. They are captured back to back because the
+   capture container runs one job at a time, and the screenshot must exist before step 4.
+3. Send the video.
+4. Wait a **random 60–90 s** from the moment the video send completes, then send the screenshot.
+   The randomness is cosmetic: it reads as a person posting, not a bot.
+
+Failure handling:
+
+- If the video capture or send fails, the screenshot is still sent at the same point in the
+  sequence (60–90 s after the video would have gone). It is not sent immediately.
+- If the screenshot capture fails, the video is unaffected.
+- The wait is an in-process `setTimeout`. A restart during the gap loses the screenshot (the
+  marker prevents a resend). This is logged, and accepted for a one-minute window once a week.
+
+The screenshot is the `/teams` page in capture mode, once every logo has loaded, at a
+portrait phone viewport so it reads well in the chat.
 
 ### First draw only (decided 2026-12-04)
 
@@ -450,18 +485,40 @@ admin action as part of rebalancing, not a dropout, so it emits nothing in v1.
 
 ```
 📋 *Registration is open for Saturday, 6 December*
-https://pirates.leagr.co.za/players?date=2026-12-06
+https://pirates.leagr.co.za/players?date=2026-12-06&code=XXXX-XXXX-XXXX
 
 ⚠️ *Sipho has dropped out of Team Blue for Saturday, 6 December*
 Next on the waiting list: Thabo
-https://pirates.leagr.co.za/players?date=2026-12-06
+https://pirates.leagr.co.za/players?date=2026-12-06&code=XXXX-XXXX-XXXX
 
 ⚠️ *Sipho has dropped out for Saturday, 6 December*
 22 of 24 places taken. Nobody on the waiting list.
-https://pirates.leagr.co.za/players?date=2026-12-06
+https://pirates.leagr.co.za/players?date=2026-12-06&code=XXXX-XXXX-XXXX
 
 🎲 *The draw for Saturday, 6 December is done!*        ← video caption
 ```
+
+**Links carry the access code** (`&code=…`), like the app's own Share button (`NavMenu.svelte`).
+Anyone given a league link is presumed to be in the league, and `+layout.js` stores the code and
+strips it from the address bar. The group is the league, so this exposes nothing the manual share
+doesn't already. After an access-code reset, older messages' links fall back to the login page,
+as shared links already do. Build links with one helper (base from `APP_URL` + league subdomain +
+path + `date` + `code`) that both the messages and capture use.
+
+**Link previews.** Baileys builds a preview only if the optional peer `link-preview-js` is
+installed. Otherwise it silently sends the bare link, which is what happened in the first spike
+send. Verified 2026-12-04 with `link-preview-js` + `sharp` (already a prod dependency): the
+preview title and description come from the server-rendered `pageMeta`, and are unaffected by
+`?code=`. Consequences:
+
+- Add `link-preview-js` as an app dependency. Baileys fetches the URL at send time, so in
+  production the app container must reach its own public hostname. That is the same hairpin path
+  as capture, and the capture spike also fetched `/players` from a container on the host (200,
+  correct `og:title`, 56 ms).
+- If the fetch fails, the message is still sent, just without a preview. It never blocks the send.
+- The default thumbnail is small (192 px, about 2 KB). `generateHighQualityLinkPreview: true`
+  uploads the full OG image for a large preview card. Try it once the sender exists, and keep it
+  if it looks like the app's own shares.
 
 ---
 
@@ -475,13 +532,31 @@ riskiest unknowns are found first.
 - [x] Verify the container time zone: UTC (2026-12-04).
 - [x] `APP_TZ` added to `deploy.env.example`, forwarded as `TZ` by `deploy.sh`, documented in the
       README (2026-12-04).
-- [ ] Add `APP_TZ="Africa/Johannesburg"` to the real `deploy.env`, deploy, and re-check.
-- [ ] Baileys smoke test in the **production image**: `baileys@7.0.1` + `whatsapp-rust-bridge`
-      load under distroless, and a socket can be constructed.
-- [ ] Pair the Leagr Announcements number in dev, then send text, image and video to a private test
-      group from a throwaway script.
-- [ ] Capture spike on the production host: a throwaway Playwright container opens
-      `https://pirates.leagr.co.za/teams?date=…` (hairpin check) and records it.
+- [x] `APP_TZ` set in `deploy.env` and deployed in 2.31.2. The container reports
+      `Africa/Johannesburg` (2026-12-04).
+- [x] Baileys smoke test in the **production image** (2026-12-04). `baileys@7.0.1` installed with
+      `npm ci --omit=dev --ignore-scripts` on the `prod-deps` base, run on the pinned distroless
+      runtime with production's flags (`--read-only`, `--cap-drop=ALL`, 1 GB). It fetched the WA
+      Web version at runtime (`2.3000.1056491763`) and reached a pairing QR. `whatsapp-rust-bridge`
+      ships as **WASM**, not a native addon, so it has no libc constraint. Its only install-time
+      scripts (Baileys' engine check, protobufjs' notice) are safe to skip.
+- [x] "Leagr Announcer" paired in dev by QR (auth in `data/whatsapp-auth/`, already covered by the
+      `/data/` gitignore). Text, image and an H.264/AAC MP4 were sent to the "Leagr Development"
+      group from a throwaway script (2026-12-04). The 515 restart-required close right after the
+      scan is normal and must be handled by reconnecting.
+- [x] Capture spike on the production host (2026-12-04). It loaded the slim capture image,
+      opened `https://pirates.leagr.co.za/teams?date=2026-11-14&code=…`, took a screenshot and
+      recorded WebM. Hairpin, login via `?code=` and the secure cookie all work (see
+      [Reaching the app](#reaching-the-app-the-public-url-decided-2026-12-04)). Findings:
+    - **`docker pull` fails over SSH** on the host. Docker Desktop's Windows credential helper
+      errors with "A specified logon session does not exist", even for public images. Ship the
+      capture image the way `deploy.sh` ships the app (`docker save` → `docker load`). Streamed
+      gzipped, the 404 MB took 33 s.
+    - The image changes rarely, so `deploy.sh` should only ship it when `capture/` changes (tag it
+      with a content hash), not on every app deploy.
+    - Logos are CSS backgrounds, not `<img>`, so capture mode must preload them (see
+      [App-side changes](#app-side-changes)).
+    - The spike image was removed from the host afterwards.
 
 ### Phase 1: Events and scheduler
 
@@ -497,7 +572,8 @@ riskiest unknowns are found first.
 ### Phase 2: WhatsApp sender
 
 - [ ] `whatsapp.js` per the interface above. Unit-test reconnect/status logic against a fake socket.
-- [ ] `scripts/whatsapp-pair.js`, `.gitignore` the auth dir, reserved league name, env vars.
+- [x] Reserved league name `whatsapp-auth`. The auth dir is already gitignored via `/data/`.
+- [ ] `scripts/whatsapp-pair.js`, env vars.
 - [ ] `GET /api/whatsapp/status`, `POST /api/whatsapp/validate-group`.
 
 ### Phase 3: Orchestrator and settings (text notifications go live)
@@ -513,6 +589,8 @@ riskiest unknowns are found first.
       `C:/leagr/music` on the host.
 - [ ] `/teams?capture=1` mode with `data-capture-done`.
 - [ ] `capture.js` client, then the `teams.drawn` subscriber with the first-draw marker.
+      Tests with fake timers: screenshot 60–90 s after the video, still sent at the same
+      point when the video fails, nothing on a second draw.
 - [ ] `deploy.sh`: create the Docker network (idempotent), build/run/roll back `leagr-capture`
       alongside `leagr`, with a memory limit and the read-only music mount. Verify inside the deployed containers, not just with
       `npm test`.
@@ -574,4 +652,4 @@ riskiest unknowns are found first.
   [Reaching the app](#reaching-the-app-the-public-url-decided-2026-12-04).
 - **Player removed:** see [Player removed](#player-removed-decided-2026-12-04).
 - **Regenerated teams:** first draw only. See [First draw only](#first-draw-only-decided-2026-12-04).
-- **Time zone:** `APP_TZ` in `deploy.env`. See [Time zone](#time-zone-verified-2026-12-04-production-runs-on-utc).
+- **Time zone:** `APP_TZ` in `deploy.env`. See [Time zone](#time-zone-verified-2026-12-04-production-runs-on-utc-fixed-in-2312).
