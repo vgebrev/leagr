@@ -131,22 +131,44 @@ Mostly unchanged from the 2026-10-08 revision.
   building on it** (the same libc trap as `sharp`, see the Dockerfile `prod-deps` comment).
 - Fallback if Baileys stalls: whatsapp-web.js (Puppeteer-based). Only the adapter changes.
 
-### Interface
+### Interface (as built, 2026-12-04)
 
 ```js
-send(groupName, message); // message: { text } | { image, caption } | { video, caption }
-// → { ok: true } | { ok: false, reason: 'not-connected' | 'group-not-found'
+send(groupName, message);
+// message: { text, preview?: { url, title, description, image? } }
+//        | { image, caption? } | { video, caption? }
+// → { ok: true } | { ok: false, reason: 'disabled' | 'not-connected' | 'group-not-found'
 //                                       | 'group-ambiguous' | 'send-failed' }
-getStatus(); // 'disabled' | 'connecting' | 'connected' | 'qr-pending' | 'logged-out'
-listTargets(); // group display names
+getStatus(); // → { status, account }: status is 'disabled' | 'connecting' | 'connected'
+//                | 'unpaired' | 'logged-out' | 'replaced'; account is the paired number
+checkTarget(groupName); // 'valid' | 'not-found' | 'ambiguous' | 'not-connected' | 'disabled'
+listTargets(); // group display names (sorted), or null when not connected
 ```
 
-- One session per deployment. The paired number is a member of each league's group. Groups are
-  resolved by name to JID from an in-memory map, rebuilt on (re)connect.
-- `loggedOut` (401) stops the reconnect loop and sets status to `logged-out`, logged at `error`.
-  Other disconnect reasons reconnect with backoff.
-- `send` calls are serialised through one queue with a small gap between sends, so a burst
-  (video + screenshot, several leagues opening at the same minute) does not look like spam.
+`createWhatsAppClient()` builds a client. `startWhatsApp()`, `stopWhatsApp()` and `getWhatsApp()`
+manage the process-wide one, and `getWhatsApp()` returns a disabled stand-in when WhatsApp is off.
+
+- **One session per deployment.** The paired number is a member of each league's group. Groups
+  are resolved by name to JID from an in-memory map, read on connect. A name that isn't found
+  causes one re-read, so a group the number joins after connecting works without a restart.
+- **The server never shows a QR.** If WhatsApp asks for one, the session is unpaired: the status
+  becomes `unpaired`, an error is logged, and the connection stops instead of looping new QR codes.
+  Pairing is done by `npm run whatsapp:pair`.
+- **Terminal disconnects stop reconnecting:** `401 loggedOut` → `logged-out`, and
+  `440 connectionReplaced` → `replaced`. The second is two clients on one session, e.g. dev and
+  prod at once, and reconnecting would make them evict each other forever. `515 restartRequired`
+  (normal right after pairing) reconnects immediately. Anything else reconnects with exponential
+  backoff (2 s doubling to 5 min, reset once connected). A failure to connect at all also backs
+  off.
+- **Sends are serialised** with a 2 s gap, so a burst does not look like spam.
+- **Sent messages are kept (the last 200) for Baileys' `getMessage`.** A group member whose device
+  could not decrypt a message asks for a resend. Without the original it cannot be resent, and that
+  member sees "Waiting for this message".
+- **History sync stays at Baileys' default.** Disabling it entirely makes Baileys warn that it
+  starves itself of LID mappings and becomes unstable (seen in the first real run).
+  `syncFullHistory: false` only skips requesting the full archive.
+- Baileys is loaded with a dynamic `import()`, so it costs nothing when WhatsApp is off. Its logger
+  is bridged to ours at warn and error only.
 
 ### Account and environments
 
@@ -176,10 +198,12 @@ from `DATA_DIR` (the scheduler) must skip it.
 
 ### Pairing
 
-`scripts/whatsapp-pair.js` uses the configured auth path. It shows a terminal QR, waits for the
-scan, prints the paired number and the group names, then exits. Note that `scripts/` is not in the
-runtime image, and the image has no shell. This is one reason copying the paired auth state may
-be simpler than pairing on prod.
+`npm run whatsapp:pair` (`scripts/whatsapp-pair.mjs`) uses the adapter itself in pairing mode
+(`onQr`), so it does not break the "only `whatsapp.js` imports Baileys" rule. It shows a terminal
+QR, waits for the scan, prints the paired number and the group names, then exits. If the number
+is already paired, it just connects and lists the groups, which makes it a quick health check too.
+`scripts/` is not in the runtime image, and the image has no shell. This is one reason copying the
+paired auth state may be simpler than pairing on prod.
 
 ---
 
@@ -237,22 +261,37 @@ a hung OpenAI request cannot hold the video back for ever. Past the ceiling, emi
 Raises time-based events. v1 raises only `registration.opened`. `teamDraw.opened` and
 `registration.closed` are a table entry each when needed.
 
-- **Started from `hooks.server.js` init**, one `setInterval` per process, once a minute. Not in
-  tests or `vite dev` unless explicitly enabled (`SCHEDULER_ENABLED`, default on in production).
-- **Each tick**, for each league directory, it:
-    1. Loads league settings. Skips the league if `registrationWindow.enabled` is false.
-    2. Works out the next session date from `competitionDays`, reusing `nextCompetitionDate`
-       from `newsFeed.js` (move it to `shared/helpers.js`).
-    3. For each scheduled event, checks whether the trigger time has passed (reusing
-       `isRegistrationOpen`, so the scheduler and the app can never disagree) and whether the day
-       file has no `scheduledEvents.<event>` marker.
-    4. If due: writes the marker **first** (`data.set` on the day file), then emits. Writing first
-       means a crash between the two loses one notification but never sends two.
-- **Catch-up window:** if the app was down at the trigger time, an event is still raised when it
-  comes back, up to **2 hours** late. After that the marker is written without emitting, so an
-  outage never produces a stale "registration is open!" late in the day.
-- **Leagues with nothing configured cost one settings read per minute.** Fine at the current
-  scale.
+- **Started from the `init` hook in `hooks.server.js`** via `backgroundServices.js` (which also
+  attaches the event-logging subscriber). One `setInterval` per process, once a minute, plus an
+  immediate tick at start for catch-up. The timer is `unref`'d, and nothing starts while
+  `building`. `SCHEDULER_ENABLED=true|false` overrides the default, which is on in production
+  and off under the dev server. Restarting is idempotent, so a dev hook reload never leaves two
+  schedulers running.
+- **Each tick**, for each league (a directory with an `info.json` whose name passes
+  `isValidSubdomain`, which excludes `whatsapp-auth`):
+    1. Loads league settings from `info.json` (`getEffectiveLeagueSettings`; the window and
+       competition days are league-only). Skips the league if `registrationWindow.enabled` is
+       false.
+    2. Considers each date from 7 days back to 14 ahead that falls on a competition day. This is
+       simpler than `nextCompetitionDate`, which skips _played_ dates and so needs player history.
+    3. For each, works out the moment registration opens with `registrationOpensAt()` (new in
+       `shared/helpers.js`; `isRegistrationOpen()` now uses it too, so the scheduler and the app
+       share one definition of "open").
+    4. **Due** means that moment has passed by no more than `CATCH_UP_MS` (2 hours) and there is
+       no marker yet. If due, it writes the marker **first**, then emits. A crash between the two
+       loses one notification but never sends two. If the marker can't be written, it doesn't emit.
+- **Catch-up window:** an outage across the trigger time is recovered, up to 2 hours late.
+  After that the moment is simply outside the window, so it is never announced, and no "silent
+  marker" is needed.
+- **State lives in `data/{leagueId}/scheduler.json`, not the day file** (changed 2026-12-04).
+  The scheduler runs before anyone has registered. Writing a marker into the session's day file
+  would create a `YYYY-MM-DD.json` that rankings, the year recap and the news feed then scan as a
+  session. The file maps event → session date → ISO timestamp. It is written via temp file +
+  rename, and markers older than 60 days are pruned on each write.
+- **Leagues with nothing due cost one `info.json` read per minute.** Fine at the current scale.
+- Verified 2026-12-04 against the production build. A scratch league whose window had opened 5
+  minutes earlier was announced at startup (`lateBySeconds: 351`), and a restart did not announce
+  it again.
 
 ### Time zone (verified 2026-12-04: production runs on UTC; fixed in 2.31.2)
 
@@ -358,10 +397,9 @@ no port.
 Each video gets a random background track, as the manual clips do today.
 
 - **10–15 upbeat tracks**, each at least as long as the longest replay (about 60 s), MP3.
-- **Not committed to git.** The repo is public, and most "royalty-free" licences (Pixabay, Mixkit
-  and similar) allow using a track in your own video but forbid redistributing the audio file on
-  its own. A public repo containing the MP3s is exactly that. Committing would be safe only for
-  **CC0** tracks, and limiting ourselves to CC0 shrinks the choice for no gain.
+- **Never committed to git.** The repo is public, and the chosen library's licence (Mixkit Stock
+  Music Free License) permits use in videos but **not distribution** of the audio. A public repo
+  containing the MP3s would be distribution.
 - **Mounted instead:** the tracks live on the host (`C:/leagr/music`, next to `data` and
   `logs`) and are mounted read-only into `leagr-capture` at `/music`. For dev, `capture/music/` is
   gitignored.
@@ -384,6 +422,66 @@ Each video gets a random background track, as the manual clips do today.
   setting the flag. Waiting for network idle is not enough. This reuses the real
   page, so the clip looks like the ones made by hand today.
 - No other route changes.
+
+### As built (2026-12-04)
+
+Decisions made while building Phase 4, which supersede the sketches above where they differ:
+
+- **Dark mode, 2x, cropped** (requested 2026-12-04). The capture browser asks for a dark colour
+  scheme, so the app's "system" theme renders dark with no app change. The video is cropped to the
+  replay (title, controls and the modal's close button are hidden in capture mode), and the teams
+  screenshot to the teams grid, from below "Show ELO" to above the bottom navbar. Both crop to the
+  element marked `data-capture-clip`. Screenshots and video are rendered at 2x through Chromium's
+  own `--force-device-scale-factor`. Playwright's `recordVideo`, and its scale emulation with
+  the DevTools screencast, both deliver frames at CSS-pixel size only.
+- **The video is rendered frame by frame, not recorded in real time.** The container has no GPU.
+  Chromium's software rendering could not animate the replay at full speed (measured about 29 fps
+  with stalls at 2x under the 1.5-CPU limit, and visibly choppy even at 1.5x). GPU passthrough on
+  Docker Desktop for Windows is CUDA-only. Two lower-level attempts failed: Chromium's begin-frame
+  control (animations advanced in jumps, confetti disappeared) and DevTools virtual time (stalled
+  after 37 frames). What works is freezing **page** time and stepping it one frame at a time:
+    - Playwright's clock drives timers, `requestAnimationFrame`, `Date` and `performance.now`.
+    - Every Web Animation (CSS transitions and animations, and Svelte transitions) is paused when
+      first seen and set to the fake clock's time each frame. One that has run its course is
+      finished, so its `finish` event fires; Svelte removes outro'd elements on it.
+    - Each step is screenshotted, then the frames are encoded at 30 fps.
+    - The confetti runs on the main thread in capture mode (`useWorker: false`), because the clock
+      cannot reach a worker.
+
+    A 42 s replay renders in about 140 s, using about 105 MB, under production's limits. The user
+    judged it much smoother, if still not ideal.
+
+- **Page protocol:** `/teams?capture=replay|teams`.
+    - The page preloads every logo URL the replay and the tables use, then sets
+      `<html data-capture="ready">`, or `"unavailable"` if there is nothing to capture.
+    - For video, the service dispatches `capture:start` and the page calls `DrawReplay.play()`.
+      `onfinish` sets `data-capture="done"`.
+    - Helpers are in `src/lib/client/capture.js`.
+- **Service API:**
+    - `POST /capture` takes `{url, kind, clipSelector?, viewport?, scale?, colorScheme?,
+timeoutMs?, soundtrack?, track?}`. URLs are limited to `CAPTURE_ALLOWED_HOSTS` and their
+      subdomains, so the service is not an open fetch proxy. Codes are redacted in its logs.
+    - `GET /tracks` lists the library, and `GET /health` reports status.
+    - Jobs run one at a time, with at most 4 queued. The image runs as the base image's `node`
+      user.
+    - `playwright-core` is pinned to **1.65.1**. 1.65.2 was inside the 5-day `min-release-age`.
+- **Soundtrack rotation** (requested 2026-12-04). It is the same idea as the noun pool: a
+  per-league shuffled list in `data/{leagueId}/soundtrack-pool.json`, played in order.
+    - It reshuffles when used up, without repeating the last track across the boundary.
+    - A changed library starts a fresh shuffle.
+    - The app keeps the pool because the capture container is stateless and replaced on deploy.
+      It fetches `GET /tracks` and passes the chosen `track`, which the service accepts only as a
+      bare `*.mp3` name in the library. Otherwise the service picks at random.
+- **First-draw marker:** `data.setIfAbsent()` is a new atomic set-if-absent under the day file's
+  mutex, so of two racing draws exactly one claims `notificationsSent.drawMedia`. The marker is
+  only claimed when the league has draw media on **and** `CAPTURE_URL` is set, so a missing
+  capture service never uses up the send.
+- **Captions:** the video says "🎲 _The draw for Saturday 5 December is done!_" and the image
+  says "⚽ _Teams for Saturday 5 December_". Neither has a link.
+- **Known cosmetic points**, left for after the first real run:
+    - The clip opens on about 1 s of empty board, before the logos fly in, so a first-frame
+      thumbnail would be blank.
+    - The "⋮" player-menu buttons appear in the teams screenshot, as they do on the page.
 
 ### Output limits
 
@@ -505,20 +603,28 @@ doesn't already. After an access-code reset, older messages' links fall back to 
 as shared links already do. Build links with one helper (base from `APP_URL` + league subdomain +
 path + `date` + `code`) that both the messages and capture use.
 
-**Link previews.** Baileys builds a preview only if the optional peer `link-preview-js` is
-installed. Otherwise it silently sends the bare link, which is what happened in the first spike
-send. Verified 2026-12-04 with `link-preview-js` + `sharp` (already a prod dependency): the
-preview title and description come from the server-rendered `pageMeta`, and are unaffected by
-`?code=`. Consequences:
+**Link previews: built by us, never fetched (decided 2026-12-04).** Baileys builds a preview
+automatically only if the optional peer `link-preview-js` is installed. Otherwise it sends the bare
+link, which is what happened in the first spike send. Installing it was tried, and rejected:
 
-- Add `link-preview-js` as an app dependency. Baileys fetches the URL at send time, so in
-  production the app container must reach its own public hostname. That is the same hairpin path
-  as capture, and the capture spike also fetched `/players` from a container on the host (200,
-  correct `og:title`, 56 ms).
-- If the fetch fails, the message is still sent, just without a preview. It never blocks the send.
-- The default thumbnail is small (192 px, about 2 KB). `generateHighQualityLinkPreview: true`
-  uploads the full OG image for a large preview card. Try it once the sender exists, and keep it
-  if it looks like the app's own shares.
+- `link-preview-js@3.x`, the range Baileys accepts, has two open high-severity SSRF advisories
+  (IPv6/loopback, and a DNS-rebinding bypass of the earlier fix), with no fixed 3.x release.
+- Baileys previews the **first URL in the message text**, and player names are free text
+  (blocklist-filtered, up to 100 characters). A "player removed" message for a player named
+  `http://127.0.0.1:3000/...` would make the server fetch that address and post the result into
+  the group.
+
+So the adapter **always** passes `linkPreview` to Baileys. That is either the preview the caller
+supplies (`{ url, title, description, image? }`), or `null`, which disables Baileys' own
+generation. Baileys therefore never fetches anything, even if `link-preview-js` reappears
+transitively. The orchestrator (Phase 3) fills the preview from the same `pageMeta` the page
+renders for crawlers, plus `static/og-image.png`, so it matches what WhatsApp's own scraper shows
+for a pasted link. There is no network fetch, and no hairpin dependency.
+
+The image is uploaded as a high-quality link thumbnail (`prepareWAMessageMedia`,
+`mediaTypeOverride: 'thumbnail-link'`) for a large preview card. If that upload fails, the
+preview is sent without an image. Small (192 px inline) and large variants were both sent to the
+dev group on 2026-12-04, and **the large one was chosen**. It is the adapter's default.
 
 ---
 
@@ -560,44 +666,122 @@ riskiest unknowns are found first.
 
 ### Phase 1: Events and scheduler
 
-- [ ] `events.js` + `AppEventMap` in `domain.d.ts`. Tests: listener isolation (sync throw, async
-      rejection), unsubscribe.
-- [ ] `scheduler.js` with an injectable clock. Tests: due/not-due, marker written before emit, no
-      double fire across ticks or restarts, 2-hour catch-up then silent, disabled window, skips
-      `whatsapp-auth` dir.
-- [ ] `removePlayer()` returns the prior location. Emit `player.removed` from `DELETE /api/players`, and `teams.drawn` from `POST /api/teams`
-      after logos settle (with ceiling). Route tests assert the emit, and no emit on failure paths.
-- [ ] Until components 2 and 3 exist, a logging subscriber makes the events visible in `app.log`.
+Done 2026-12-04.
+
+- [x] `events.js` (`createEventBus`, `appEvents`, `APP_EVENT_NAMES`) + `AppEventMap` and
+      `PlayerLocation` in `domain.d.ts`. Tests: delivery, unsubscribe (including mid-emit), sync
+      throw and async rejection isolated and logged, `emit` synchronous.
+- [x] `scheduler.js` with an injectable clock and data root. Tests: due/not-due, marker written
+      before emit, no double fire across ticks or restarts, catch-up inside and outside 2 hours,
+      disabled window, per-league settings, several leagues, non-league directories skipped,
+      unwritable marker means no emit, a broken league does not stop the others, pruning, and
+      start/stop. Passes under `TZ=UTC` and `TZ=Africa/Johannesburg`.
+- [x] `removePlayer()` returns `previous` (the prior `PlayerLocation`, read inside the
+      transaction). `DELETE /api/players` emits `player.removed`, using the day-level player
+      limit when set. `previous` is not leaked into the response.
+- [x] `generateLogosForDraw()` resolves `'ready' | 'partial' | 'disabled'`. `POST /api/teams`
+      keeps that promise and emits `teams.drawn` once it settles, capped by
+      `LOGO_WAIT_CEILING_MS` (5 min, exported from `teamLogoManager.js`, because SvelteKit rejects
+      non-handler exports from `+server.js`) via the new `settleWithin()` helper. A rejected logo
+      run counts as `'partial'`. The response never waits. New route test
+      `test/routes/api/teams/post.test.js`.
+- [x] Logging subscriber in `backgroundServices.js`: every event is logged as `[events] <name>`.
 
 ### Phase 2: WhatsApp sender
 
-- [ ] `whatsapp.js` per the interface above. Unit-test reconnect/status logic against a fake socket.
+Done 2026-12-04.
+
+- [x] `whatsapp.js` per the [interface](#interface-as-built-2026-12-04). 25 tests against a fake
+      connection: status transitions, unpaired/QR handling, 401/440 stop, 515 immediate reconnect,
+      backoff growth and reset, connect failures, stop, send mapping, previews (and preview image
+      failure), group resolution (unknown, joined later, ambiguous), send failure, dev redirect,
+      serialised sends with gap, retry cache, `listTargets`, `checkTarget`.
+- [x] `baileys@7.0.1` exact (installed with `--min-release-age=0` after reviewing the one commit
+      since 7.0.0). `qrcode-terminal@0.12.0` is a dev dependency, used by the pairing script only.
+      `link-preview-js` is deliberately **not** installed (see Link previews). Production
+      `npm audit`: 0 vulnerabilities.
 - [x] Reserved league name `whatsapp-auth`. The auth dir is already gitignored via `/data/`.
-- [ ] `scripts/whatsapp-pair.js`, env vars.
-- [ ] `GET /api/whatsapp/status`, `POST /api/whatsapp/validate-group`.
+- [x] `npm run whatsapp:pair`. Verified against the dev pairing: connects, lists "Leagr
+      Development".
+- [x] `WHATSAPP_ENABLED`, `WHATSAPP_AUTH_PATH`, `WHATSAPP_DEV_DESTINATION`: read in the `init`
+      hook and started via `backgroundServices.js`. Documented in `deploy.env.example`, README and
+      CLAUDE.md, and forwarded by `deploy.sh`, which warns when the dev destination is set.
+- [x] `GET /api/whatsapp/status`, `POST /api/whatsapp/validate-group` (admin only, 13 tests).
+- [x] Verified end to end through the real adapter: preview text and image to "Leagr
+      Development", unknown group reported as `group-not-found`. The **production image** (current
+      Dockerfile, unchanged), run with the deploy hardening flags and `WHATSAPP_ENABLED=true`,
+      connected alongside the scheduler.
 
 ### Phase 3: Orchestrator and settings (text notifications go live)
 
-- [ ] `notifications.js` with `whatsapp.js` and `capture.js` mocked. Tests per event: guards,
-      formatting, dev-destination redirect.
-- [ ] Settings UI section + validation in `#lib/shared/validation.js` + settings cache invalidation.
+Done 2026-12-04 for registration-open and player-removed. The `teams.drawn` handler arrives
+with capture in Phase 4.
+
+- [x] `notifications.js` subscribes to `registration.opened` and `player.removed`, and is
+      registered only when WhatsApp is enabled. 20 tests against a fake client and league
+      loader.
+- [x] Guards: league missing, WhatsApp off, no group, toggle off, `APP_URL` unset, a
+      waiting-list player (no place freed), and a session that has already ended (an admin
+      tidying up is not a dropout).
+- [x] Wording: dates come from the date string's parts, team keys are title-cased, and WhatsApp
+      formatting characters are stripped from player names.
+- [x] Registration-open carries a link (`https://<league>.<host>/players?date=…&code=…`) with a
+      preview from `pageMeta('/players')` plus `og-image.png` (`build/client/` in the image,
+      `static/` in dev; no image if neither is found). The dropout announcement is **plain text,
+      with no link or preview** (decided 2026-12-04).
+- [x] Failures are logged and never thrown into the bus. The dev-destination redirect stays in
+      the adapter.
+- [x] `settings.whatsapp` holds `enabled`, `groupName` and the three `notifications` toggles
+      (shape under [League settings](#league-settings-infojson)). League-only, with defaults
+      that merge deeply
+      (`getEffectiveWhatsAppSettings`). The settings POST validates and normalises it with
+      `validateWhatsAppSettings`: known keys only, a trimmed name of at most 100 characters,
+      required when enabled. The existing save path invalidates the cache.
+- [x] Settings UI, `WhatsAppSettings.svelte` (11 tests): a group name field with a Check button
+      (`validate-group`); "Announce in the group", disabled until a name is entered and switched
+      off if the name is blanked; per-event toggles. The draw toggle is stored now and takes
+      effect in Phase 4.
+- [x] Verified live (2026-12-04): registration-open and both player-removed variants sent to
+      "Leagr Development" through the real adapter.
 
 ### Phase 4: Media capture (draw media goes live)
 
-- [ ] `capture/` service + Dockerfile.
-- [ ] Soundtrack: source 10–15 tracks, fill in `capture/music/LICENSES.md`, copy them to
-      `C:/leagr/music` on the host.
-- [ ] `/teams?capture=1` mode with `data-capture-done`.
-- [ ] `capture.js` client, then the `teams.drawn` subscriber with the first-draw marker.
-      Tests with fake timers: screenshot 60–90 s after the video, still sent at the same
-      point when the video fails, nothing on a second draw.
-- [ ] `deploy.sh`: create the Docker network (idempotent), build/run/roll back `leagr-capture`
-      alongside `leagr`, with a memory limit and the read-only music mount. Verify inside the deployed containers, not just with
-      `npm test`.
+Built and verified locally 2026-12-04. Production deployment is still to do.
+
+- [x] `capture/` service + Dockerfile (1.54 GB image). Pure helpers are tested from
+      `test/capture/` (39 tests). Verified under production's flags (`--read-only`,
+      `--cap-drop=ALL`, `no-new-privileges`, 1 GB, 1.5 CPUs).
+- [x] Soundtrack sourced (2026-12-04): 22 Mixkit tracks, MP3 256 kbps stereo, 90–141 s each, no
+      duplicates (checked by decoded-audio checksum). Recorded in `capture/music/LICENSES.md`.
+      Audio is gitignored, kept locally in `scratchpad/music/`. The Mixkit licence permits use in
+      social media posts (our case), podcasts, ads, educational content and YouTube videos, and
+      **does not permit distribution** (confirmed 2026-12-04). The audio must never be committed
+      or published, and it reaches production only as a host mount.
+- [x] Soundtrack rotation per league (`soundtrackPool.js`, 8 tests).
+- [ ] Copy the tracks to `C:/leagr/music` on the host.
+- [x] `/teams?capture=replay|teams` mode (`#lib/client/capture.js`, 10 tests; `DrawReplay`
+      `capture`/`onfinish`/`play()`, 3 tests).
+- [x] `capture.js` client (6 tests) and the `teams.drawn` subscriber with the first-draw marker
+      (`data.setIfAbsent`, 5 tests): video, then the image 60–90 s later; the image still at the
+      same point when the video fails; nothing on a second draw; no claim without
+      `CAPTURE_URL`.
+- [x] Verified end to end: real capture container → real adapter → "Leagr Development". Video
+      sent at 49 s, random gap 66.6 s, image at 116.5 s.
+- [x] `deploy.sh`, behind `CAPTURE_ENABLED` with `REMOTE_MUSIC_DIR`:
+    - The image is tagged with a content hash of `capture/`, and shipped (`docker save | gzip |
+ssh docker load`) only when that changes.
+    - It creates the `leagr-net` network if missing, and runs `leagr-capture` hardened, with no
+      published port, the read-only music mount, and `CAPTURE_ALLOWED_HOSTS` taken from
+      `APP_URL`.
+    - It health-checks from inside the app container.
+    - A capture failure never fails the deploy: the app starts without `CAPTURE_URL`.
+- [ ] Run the new `deploy.sh` steps against production. Confirm hairpin access from `leagr-net`
+      (the spike proved it on the default bridge), then capture a real draw.
 
 ### Phase 5: Docs
 
-- [ ] `CLAUDE.md`: module rules above, env vars, `capture/` directory.
+- [x] `CLAUDE.md`: env vars (`CAPTURE_URL`), the `capture/` directory, `soundtrack-pool.json`.
+      README: `CAPTURE_URL`, `CAPTURE_ENABLED`/`REMOTE_MUSIC_DIR`. Module rules still to add.
 - [ ] `tasks/<timestamp>-whatsapp-notifications-implementation.md`.
 
 ---

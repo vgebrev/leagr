@@ -8,6 +8,12 @@ import { removeCornerBackground } from './imageProcessor.js';
 import { logger } from './logger.js';
 import { OPENAI_API_KEY, OPENAI_MODEL } from '$app/env/private';
 
+/**
+ * How long the draw-media pipeline waits for a draw's logos before giving up and treating
+ * them as 'partial', so a hung image request can never hold the draw media back indefinitely.
+ */
+export const LOGO_WAIT_CEILING_MS = 5 * 60 * 1000;
+
 const logosMutexes = new Map();
 
 /**
@@ -186,8 +192,14 @@ export class TeamLogoManager {
      *
      * Intended to be called fire-and-forget from the teams POST handler.
      *
+     * Resolves once every team's logo has been saved or has failed, with the outcome the
+     * draw-media pipeline waits on: 'ready' (every team has a logo), 'partial' (at least one
+     * failed) or 'disabled' (no API key, so nothing was attempted). Never rejects for a
+     * single team's failure.
+     *
      * @param {string} date
      * @param {Record<string, string[]>} teams - { teamName: playerNames[] }
+     * @returns {Promise<DrawLogosOutcome>}
      */
     async generateLogosForDraw(date, teams) {
         // Without a key there is nothing to call, so bail before spawning a request
@@ -198,7 +210,7 @@ export class TeamLogoManager {
             logger.info('[teamLogos] Skipping logo generation - OPENAI_API_KEY is not set', {
                 date
             });
-            return;
+            return 'disabled';
         }
 
         const teamNames = Object.keys(teams);
@@ -206,12 +218,12 @@ export class TeamLogoManager {
 
         logger.info('[teamLogos] Starting logo generation', { date, teams: teamNames, shapes });
 
-        await Promise.allSettled(
+        const results = await Promise.all(
             teamNames.map(async (teamName, i) => {
                 try {
                     if (await this.hasLogo(date, teamName)) {
                         logger.info('[teamLogos] Skipping, logo already exists', { teamName });
-                        return;
+                        return true;
                     }
                     const rawBuffer = await generateTeamLogo(
                         teamName,
@@ -223,16 +235,21 @@ export class TeamLogoManager {
                     const processedBuffer = await removeCornerBackground(rawBuffer);
                     const filename = await this.saveLogo(date, teamName, processedBuffer);
                     logger.info('[teamLogos] Saved logo', { teamName, filename });
+                    return true;
                 } catch (err) {
                     logger.error(`[teamLogos] Failed to generate logo for "${teamName}"`, {
                         error: errorMessage(err),
                         stack: err instanceof Error ? err.stack : undefined
                     });
+                    return false;
                 }
             })
         );
 
-        logger.info('[teamLogos] Logo generation complete', { date, teams: teamNames });
+        /** @type {DrawLogosOutcome} */
+        const outcome = results.every(Boolean) ? 'ready' : 'partial';
+        logger.info('[teamLogos] Logo generation complete', { date, teams: teamNames, outcome });
+        return outcome;
     }
 }
 

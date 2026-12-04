@@ -59,6 +59,11 @@ BODY_SIZE_LIMIT     # Max request size (default: 6MB for avatar uploads)
 DATA_DIR            # Data storage directory path (defaults to ./data)
 LOGS_DIR            # Log directory path
 LOG_LEVEL           # Logger verbosity (e.g., info, debug)
+SCHEDULER_ENABLED   # true|false; time-based event scheduler (default: on in production, off under vite dev)
+WHATSAPP_ENABLED    # true to connect the paired WhatsApp number (default: off); pair with `npm run whatsapp:pair`
+WHATSAPP_AUTH_PATH  # WhatsApp session directory (default: data/whatsapp-auth/ - a reserved league name)
+WHATSAPP_DEV_DESTINATION # Testing only: phone number that receives every message instead of league groups
+CAPTURE_URL         # leagr-capture service (e.g. http://leagr-capture:3000); without it no draw media is sent
 ```
 
 `OPENAI_*` are declared in `src/env.js` (SvelteKit 3 `defineEnvVars`) and read through `$app/env/private`;
@@ -92,6 +97,10 @@ every other variable is read from `process.env`. A variable read through `$app/e
     - `data/{leagueId}/logos.json` + `logos/` - Team-logo metadata and image files
     - `data/{leagueId}/teammate-history.json` - Recent teammate pairings (team-variety tracking)
     - `data/{leagueId}/noun-pool.json` - Per-league noun pool for generated names
+    - `data/{leagueId}/scheduler.json` - Time-based events already raised (e.g. registration opened), so restarts never repeat them
+    - `data/{leagueId}/soundtrack-pool.json` - Per-league shuffled rotation of draw-video soundtracks
+    - `data/whatsapp-auth/` - WhatsApp session credentials (deployment-wide, not a league; a reserved league name)
+- `capture/` - The `leagr-capture` service: its own package, Dockerfile and container (headless Chromium + ffmpeg) that renders the draw replay video frame by frame and screenshots the teams. Generic; talks to the app's `/teams?capture=…` mode. Its pure helpers are tested from `test/capture/`. `capture/music/` holds only `LICENSES.md` in git - the MP3s are licensed for use, not redistribution
 - `test/` - Comprehensive test suite (840+ test cases across 34 files)
 - `tasks/` - Implementation documentation for major features
 

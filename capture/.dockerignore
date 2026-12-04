@@ -1,0 +1,5 @@
+# The soundtrack is mounted at run time, never built in (licence forbids redistribution)
+music
+node_modules
+.dockerignore
+Dockerfile

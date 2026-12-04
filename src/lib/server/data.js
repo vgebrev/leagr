@@ -151,6 +151,41 @@ async function setMany(operations, date, leagueId = null) {
 }
 
 /**
+ * Sets a value only if the key holds none yet, atomically under the file's mutex: a claim that
+ * exactly one of several concurrent callers wins (e.g. a send-once notification marker).
+ * @param {string} key - Dot-separated key path
+ * @param {string} date - The date string (YYYY-MM-DD format)
+ * @param {unknown} value - Stored as-is
+ * @param {string | null} [leagueId=null]
+ * @returns {Promise<boolean>} - true if this call set it; false if already set or the date is invalid
+ */
+async function setIfAbsent(key, date, value, leagueId = null) {
+    const filename = date?.match(/^\d{4}-\d{2}-\d{2}$/) ? date : null;
+    if (!filename) {
+        console.warn(`${date} is not a valid date`);
+        return false;
+    }
+
+    const filePath = path.join(getLeagueDataPath(leagueId), `${filename}.json`);
+    return await getMutex(filePath).runExclusive(async () => {
+        /** @type {Record<string, any>} */
+        let jsonData = {};
+        try {
+            jsonData = JSON.parse(await fs.readFile(filePath, 'utf-8'));
+        } catch {
+            // No file yet: the claim creates it
+        }
+
+        const { parent, key: finalKey } = resolvePath(jsonData, key);
+        if (parent[finalKey] !== undefined && parent[finalKey] !== null) return false;
+
+        parent[finalKey] = value;
+        await fs.writeFile(filePath, JSON.stringify(jsonData, null, 2));
+        return true;
+    });
+}
+
+/**
  * Removes a value from the JSON file for a given key and date.
  * If the key does not exist, it returns null.
  * If the value is an array, it removes the specified value from the array.
@@ -208,5 +243,6 @@ export const data = {
     get,
     set,
     setMany,
+    setIfAbsent,
     remove
 };

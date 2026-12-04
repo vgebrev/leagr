@@ -3,6 +3,9 @@ import { getLeagueInfo, extractLeagueId } from '#lib/server/league.js';
 import { stripPort } from '#lib/server/requestIp.js';
 import { initializeEmailService } from '#lib/server/email.js';
 import { logger, initializeLogger } from '#lib/server/logger.js';
+import { startBackgroundServices } from '#lib/server/backgroundServices.js';
+import { DEFAULT_AUTH_PATH } from '#lib/server/whatsapp.js';
+import { building, dev } from '$app/env';
 import {
     SESSION_COOKIE,
     SESSION_MAX_AGE,
@@ -57,6 +60,29 @@ const LOG_LEVEL = process.env.LOG_LEVEL || import.meta.env.VITE_LOG_LEVEL;
 // Initialize services
 initializeEmailService(MAILGUN_API_KEY, MAILGUN_DOMAIN, APP_URL);
 initializeLogger(LOG_LEVEL);
+
+/**
+ * Runs once when the server starts. Starts event logging, the scheduler, which raises
+ * time-based events (registration opening), and the WhatsApp connection. The scheduler is on
+ * by default in production and off under the dev server; SCHEDULER_ENABLED=true|false
+ * overrides either way. WhatsApp is off unless WHATSAPP_ENABLED=true. Nothing starts during
+ * the build.
+ * @type {import('@sveltejs/kit/hooks').ServerInit}
+ */
+export const init = () => {
+    if (building) return;
+    const schedulerSetting = process.env.SCHEDULER_ENABLED ?? (dev ? 'false' : 'true');
+    startBackgroundServices({
+        schedulerEnabled: schedulerSetting === 'true',
+        whatsapp:
+            process.env.WHATSAPP_ENABLED === 'true'
+                ? {
+                      authPath: process.env.WHATSAPP_AUTH_PATH || DEFAULT_AUTH_PATH,
+                      devDestination: process.env.WHATSAPP_DEV_DESTINATION || undefined
+                  }
+                : null
+    });
+};
 
 /**
  * @param {import('@sveltejs/kit').RequestEvent} event

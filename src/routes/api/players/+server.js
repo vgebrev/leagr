@@ -12,6 +12,7 @@ import {
     validateList,
     validateCompetitionOperationsAllowed
 } from '#lib/shared/validation.js';
+import { appEvents } from '#lib/server/events.js';
 
 export const GET = async ({ url, locals }) => {
     const dateValidation = validateDateParameter(url.searchParams);
@@ -219,6 +220,21 @@ export const DELETE = async ({ request, url, locals }) => {
         }
 
         const result = await playerManager.removePlayer(nameValidation.sanitizedName);
+
+        // Players always belong to a league; the guard only narrows the nullable local.
+        if (locals.leagueId) {
+            appEvents.emit('player.removed', {
+                leagueId: locals.leagueId,
+                date: dateValidation.date,
+                playerName: nameValidation.sanitizedName,
+                wasAvailable: result.previous.location === 'available',
+                team: result.previous.teamName ?? null,
+                availableCount: result.players.available.length,
+                playerLimit: settings[dateValidation.date]?.playerLimit || settings.playerLimit,
+                nextOnWaitingList: result.players.waitingList[0] ?? null
+            });
+        }
+
         const ownedByMe = await playerManager.getOwnedPlayersForCurrentClient();
         return json({ ...result.players, ownedByMe });
     } catch (err) {

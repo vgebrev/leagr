@@ -14,6 +14,13 @@
     import DrawReplay from './components/DrawReplay.svelte';
     import PlayerModal from '#components/PlayerModal.svelte';
     import TeamModal from '#components/TeamModal.svelte';
+    import {
+        getCaptureMode,
+        setCaptureState,
+        teamLogoUrls,
+        preloadImages,
+        CAPTURE_START_EVENT
+    } from '#lib/client/capture.js';
 
     let { data } = $props();
     const date = $derived(data.date);
@@ -115,9 +122,35 @@
         showReplay = true;
     }
 
+    // Capture mode: opened by the capture service to record the replay or screenshot the teams
+    const captureMode = getCaptureMode(page.url);
+    /** @type {{play: () => void} | undefined} */
+    let replay = $state();
+
     onMount(async () => {
         await teamsService.loadTeams(date);
+        if (captureMode) await prepareCapture();
     });
+
+    async function prepareCapture() {
+        const teamNames = Object.keys(teamsService.teams);
+        const history = teamsService.drawHistory;
+        if (teamNames.length === 0 || (captureMode === 'replay' && !history)) {
+            setCaptureState('unavailable');
+            return;
+        }
+
+        await preloadImages(teamLogoUrls(teamNames, date));
+        await document.fonts.ready;
+
+        if (captureMode === 'replay' && history) {
+            window.addEventListener(CAPTURE_START_EVENT, () => replay?.play(), { once: true });
+            handleReplay(history);
+            // Let the modal's open transition finish so the first recorded frame is settled
+            await new Promise((resolve) => setTimeout(resolve, 600));
+        }
+        setCaptureState('ready');
+    }
 </script>
 
 <div class="flex flex-col gap-2">
@@ -153,6 +186,7 @@
     {/if}
 
     <TeamsGrid
+        capture={captureMode === 'teams'}
         {teams}
         {waitingList}
         {unassignedPlayers}
@@ -168,8 +202,11 @@
 
     {#if replayData}
         <DrawReplay
+            bind:this={replay}
             drawHistory={replayData}
             {date}
+            capture={captureMode === 'replay'}
+            onfinish={captureMode === 'replay' ? () => setCaptureState('done') : undefined}
             bind:open={showReplay} />
     {/if}
 </div>

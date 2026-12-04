@@ -95,6 +95,9 @@ trap cleanup_local_env_file EXIT
     echo "BODY_SIZE_LIMIT=${BODY_SIZE_LIMIT}"
     echo "LOG_LEVEL=${LOG_LEVEL}"
     [[ -n "$APP_TZ" ]] && echo "TZ=${APP_TZ}"
+    [[ -n "$WHATSAPP_ENABLED" ]] && echo "WHATSAPP_ENABLED=${WHATSAPP_ENABLED}"
+    [[ -n "$WHATSAPP_AUTH_PATH" ]] && echo "WHATSAPP_AUTH_PATH=${WHATSAPP_AUTH_PATH}"
+    [[ -n "$WHATSAPP_DEV_DESTINATION" ]] && echo "WHATSAPP_DEV_DESTINATION=${WHATSAPP_DEV_DESTINATION}"
     [[ -n "$PLAYER_OWNER_SALT" ]] && echo "PLAYER_OWNER_SALT=${PLAYER_OWNER_SALT}"
     if [[ -n "$OPENAI_API_KEY" ]]; then
         echo "OPENAI_API_KEY=${OPENAI_API_KEY}"
@@ -106,8 +109,16 @@ if [[ -z "$APP_TZ" ]]; then
     print_warning "APP_TZ not set - the container runs on UTC and server-side time windows shift by your UTC offset"
 fi
 
+if [[ -n "$WHATSAPP_DEV_DESTINATION" ]]; then
+    print_warning "WHATSAPP_DEV_DESTINATION is set - every WhatsApp message will go to that number, not to league groups"
+fi
+
 if [[ -z "$OPENAI_API_KEY" ]]; then
     print_warning "OPENAI_API_KEY not set - AI team-logo generation will be disabled"
+fi
+
+if [[ "$CAPTURE_ENABLED" == true ]]; then
+    require_var REMOTE_MUSIC_DIR
 fi
 
 # Container hardening. A compromise inside the container gets no writable rootfs,
@@ -377,6 +388,79 @@ if ! scp "$TAR_FILE" "${REMOTE_HOST}:${REMOTE_DEPLOY_DIR}/"; then
 fi
 TAR_FILE_COPIED=true
 
+# Step 5.1: The capture service (optional). Deployed before the app is touched, and never
+# fatal: if it fails, the app is started without CAPTURE_URL and skips draw media (without
+# using up the session's one send) instead of the whole deploy rolling back.
+CAPTURE_NAME="${APP_NAME}-capture"
+APP_NETWORK="${APP_NAME}-net"
+CAPTURE_READY=false
+
+deploy_capture() {
+    # Tag with a hash of capture/'s contents (soundtrack excluded): the ~400 MB image is
+    # rebuilt and shipped only when it actually changes.
+    local tag
+    tag=$(find capture -type f ! -path 'capture/music/*' ! -path '*/node_modules/*' -print0 \
+        | sort -z | xargs -0 sha256sum | sha256sum | cut -c1-12)
+    local image="${CAPTURE_NAME}:${tag}"
+
+    if ssh "$REMOTE_HOST" "docker images -q ${image}" | tr -d '\r' | grep -q .; then
+        print_step "Capture image ${image} already on the server"
+    else
+        print_step "Building capture image ${image}..."
+        docker build -t "$image" capture || return 1
+        # docker pull fails over ssh on the host (credential helper), so stream the image
+        print_step "Shipping capture image (about 400 MB compressed)..."
+        docker save "$image" | gzip | ssh "$REMOTE_HOST" "docker load" || return 1
+    fi
+
+    ssh "$REMOTE_HOST" "docker network inspect ${APP_NETWORK} >nul 2>&1 || docker network create ${APP_NETWORK}" \
+        || return 1
+
+    local windows_music_dir
+    windows_music_dir=$(echo "$REMOTE_MUSIC_DIR" | sed 's/\//\\/g')
+    if ! ssh "$REMOTE_HOST" "if exist \"${windows_music_dir}\\*.mp3\" (echo found)" | grep -q found; then
+        print_warning "No MP3s in ${REMOTE_MUSIC_DIR} - draw videos will be silent"
+    fi
+
+    # Only APP_URL's host (and its league subdomains) may be opened by the capture browser
+    local allowed_host
+    allowed_host=$(echo "$APP_URL" | sed -E 's#^[a-z]+://##; s#[:/].*$##')
+
+    # Stateless, so it is simply replaced. Same hardening as the app; no published port
+    # (the app reaches it over ${APP_NETWORK}); /tmp is the browser's and ffmpeg's scratch.
+    local flags="--read-only --tmpfs /tmp:rw,nosuid,size=512m --cap-drop=ALL"
+    flags+=" --security-opt=no-new-privileges:true --memory=1g --memory-swap=1g --cpus=1.5"
+    flags+=" --pids-limit=512 --log-opt max-size=10m --log-opt max-file=3"
+    ssh "$REMOTE_HOST" "docker rm -f ${CAPTURE_NAME} >nul 2>&1" || true
+    ssh "$REMOTE_HOST" "docker run -d --name ${CAPTURE_NAME} --restart unless-stopped --network ${APP_NETWORK} ${flags} -v ${REMOTE_MUSIC_DIR}:/music:ro -e CAPTURE_ALLOWED_HOSTS=${allowed_host} ${image}" \
+        || return 1
+
+    sleep 3
+    ssh "$REMOTE_HOST" "docker exec ${CAPTURE_NAME} node -e \"fetch('http://localhost:3000/health').then(r => r.text()).then(console.log)\"" \
+        | grep -q '"ok":true' || return 1
+
+    # Keep only the current capture image
+    ssh "$REMOTE_HOST" "docker images ${CAPTURE_NAME} --format \"{{.Tag}}\"" | tr -d '\r' \
+        | grep -v "^${tag}$" | while read -r old; do
+            ssh "$REMOTE_HOST" "docker rmi ${CAPTURE_NAME}:${old} >nul 2>&1" < /dev/null || true
+        done
+    docker images "${CAPTURE_NAME}" --format '{{.Tag}}' | grep -v "^${tag}$" \
+        | xargs -r -I {} docker rmi "${CAPTURE_NAME}:{}" >/dev/null 2>&1 || true
+}
+
+if [[ "$CAPTURE_ENABLED" == true ]]; then
+    print_step "Deploying the capture service..."
+    if deploy_capture; then
+        CAPTURE_READY=true
+        echo "CAPTURE_URL=http://${CAPTURE_NAME}:3000" >> "$LOCAL_ENV_FILE"
+        print_step "Capture service running"
+    else
+        print_warning "Capture service failed to deploy - the app will run without draw media"
+    fi
+fi
+APP_NETWORK_FLAG=""
+[[ "$CAPTURE_READY" == true ]] && APP_NETWORK_FLAG="--network ${APP_NETWORK}"
+
 # Step 6: Deploy remotely with backup
 print_step "Loading image on production server..."
 if ! ssh "$REMOTE_HOST" "docker load -i ${REMOTE_DEPLOY_DIR}/$TAR_FILE"; then
@@ -427,7 +511,7 @@ fi
 
 print_step "Starting new container..."
 # Single line: the remote is cmd.exe, so backslash continuations would break it.
-if ssh "$REMOTE_HOST" "docker run -d --name ${APP_NAME} --restart unless-stopped ${DOCKER_RUN_FLAGS} -p 127.0.0.1:${PORT}:3000 -v ${REMOTE_DATA_DIR}:/app/data -v ${REMOTE_LOGS_DIR}:/app/logs --env-file ${REMOTE_ENV_FILE} ${APP_NAME}:${VERSION}"; then
+if ssh "$REMOTE_HOST" "docker run -d --name ${APP_NAME} --restart unless-stopped ${DOCKER_RUN_FLAGS} ${APP_NETWORK_FLAG} -p 127.0.0.1:${PORT}:3000 -v ${REMOTE_DATA_DIR}:/app/data -v ${REMOTE_LOGS_DIR}:/app/logs --env-file ${REMOTE_ENV_FILE} ${APP_NAME}:${VERSION}"; then
     print_step "New container started successfully"
 else
     rollback "Failed to start new container"
@@ -441,6 +525,16 @@ if ssh "$REMOTE_HOST" "docker ps -q -f name=^${APP_NAME}$" | grep -q .; then
 else
     REMOTE_CONTAINER_STOPPED=true   # Container failed to stay running
     rollback "New container failed to start properly"
+fi
+
+# From inside the app container: proves the network, the name and CAPTURE_URL end to end
+if [[ "$CAPTURE_READY" == true ]]; then
+    if ssh "$REMOTE_HOST" "docker exec ${APP_NAME} node -e \"fetch(process.env.CAPTURE_URL + '/health').then(r => r.text()).then(console.log)\"" \
+        | grep -q '"ok":true'; then
+        print_step "App reaches the capture service"
+    else
+        print_warning "The app cannot reach ${CAPTURE_NAME} - draw media captures will fail"
+    fi
 fi
 
 # Disable error trap for cleanup phase - deployment succeeded, cleanup failures shouldn't rollback

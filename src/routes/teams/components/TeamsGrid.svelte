@@ -20,14 +20,18 @@
         onPlayerClick,
         onTeamClick,
         showPlayerRankings = false,
-        date = null
+        date = null,
+        capture = false
     } = $props();
 
     // Combine all assignable players for dropdown selection
     const assignablePlayers = $derived([...unassignedPlayers, ...waitingList]);
 </script>
 
-<div class="grid grid-cols-2 gap-2">
+<!-- data-capture-clip: the teams screenshot is cropped to this grid (see #lib/client/capture.js) -->
+<div
+    class="grid grid-cols-2 gap-2"
+    data-capture-clip={capture ? '' : undefined}>
     {#each Object.entries(teams) as [teamName, team], i (i)}
         <TeamTable
             {team}
