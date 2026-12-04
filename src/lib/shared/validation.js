@@ -1,6 +1,7 @@
 import { reservedLeagueNames } from './reservedLeagueNames.js';
 import { disallowedLeagueNames } from './disallowedLeagueNames.js';
 import { isCompetitionEnded, isTeamDrawOpen } from './helpers.js';
+import { getEffectiveWhatsAppSettings } from './defaults.js';
 
 /**
  * Validate if a string is a valid subdomain
@@ -955,4 +956,70 @@ export function validateTeamDrawAllowed(dateString, settings, isAdmin) {
         return { isValid: false, error: 'Team draw has not opened yet.' };
     }
     return { isValid: true };
+}
+
+/** WhatsApp caps group names at 100 characters. */
+const WHATSAPP_GROUP_NAME_MAX = 100;
+
+/**
+ * Validate and normalise a league's WhatsApp settings block before it is saved: known keys
+ * only, booleans where booleans belong, a trimmed group name (required once enabled), and
+ * missing fields filled from the defaults.
+ * @param {unknown} input
+ * @returns {{isValid: true, value: WhatsAppSettings} | {isValid: false, error: string}}
+ */
+export function validateWhatsAppSettings(input) {
+    if (!isPlainObject(input)) {
+        return { isValid: false, error: 'WhatsApp settings must be an object' };
+    }
+    const defaults = getEffectiveWhatsAppSettings(null);
+
+    const enabled = input.enabled ?? defaults.enabled;
+    if (typeof enabled !== 'boolean') {
+        return { isValid: false, error: 'WhatsApp "enabled" must be true or false' };
+    }
+
+    const rawGroupName = input.groupName ?? defaults.groupName;
+    if (typeof rawGroupName !== 'string') {
+        return { isValid: false, error: 'WhatsApp group name must be text' };
+    }
+    const groupName = rawGroupName.trim();
+    if (groupName.length > WHATSAPP_GROUP_NAME_MAX) {
+        return {
+            isValid: false,
+            error: `WhatsApp group name cannot exceed ${WHATSAPP_GROUP_NAME_MAX} characters`
+        };
+    }
+    if (enabled && !groupName) {
+        return { isValid: false, error: 'Enter the WhatsApp group name to enable notifications' };
+    }
+
+    const rawNotifications = input.notifications ?? {};
+    if (!isPlainObject(rawNotifications)) {
+        return { isValid: false, error: 'WhatsApp notifications must be an object' };
+    }
+    /** @type {WhatsAppNotificationToggles} */
+    const notifications = { ...defaults.notifications };
+    for (const key of /** @type {(keyof WhatsAppNotificationToggles)[]} */ (
+        Object.keys(notifications)
+    )) {
+        const value = rawNotifications[key] ?? notifications[key];
+        if (typeof value !== 'boolean') {
+            return {
+                isValid: false,
+                error: `WhatsApp notification "${key}" must be true or false`
+            };
+        }
+        notifications[key] = value;
+    }
+
+    return { isValid: true, value: { enabled, groupName, notifications } };
+}
+
+/**
+ * @param {unknown} value
+ * @returns {value is Record<string, unknown>}
+ */
+function isPlainObject(value) {
+    return typeof value === 'object' && value !== null && !Array.isArray(value);
 }

@@ -22,8 +22,13 @@
      */
     const colourOf = (teamName) => /** @type {TeamColour} */ (teamName.split(' ')[0].toLowerCase());
 
-    /** @type {{ drawHistory: DrawHistoryData | null, open?: boolean, date?: string | null }} */
-    let { drawHistory, open = $bindable(false), date = null } = $props();
+    /**
+     * `capture`: recorded by the capture service (see #lib/client/capture.js) - the title and
+     * controls are hidden, and `[data-capture-clip]` marks the area the video is cropped to.
+     * `onfinish`: called when playback reaches the last player.
+     * @type {{ drawHistory: DrawHistoryData | null, open?: boolean, date?: string | null, capture?: boolean, onfinish?: () => void }}
+     */
+    let { drawHistory, open = $bindable(false), date = null, capture = false, onfinish } = $props();
 
     // Reverse the draw history to show lowest ELO players first for drama
     let reversedDrawHistory = $derived.by(() => {
@@ -243,7 +248,7 @@
         window.scrollTo({ top: document.body.scrollHeight, behavior: 'smooth' });
     }
 
-    function play() {
+    export function play() {
         if (currentStep >= reversedDrawHistory.length) {
             reset();
         }
@@ -307,6 +312,7 @@
                     nextStep();
                 } else if (currentStep >= reversedDrawHistory.length) {
                     pause();
+                    onfinish?.();
                 }
             }, 300); // 300ms gap between steps
         }, 1600); // Extended to ensure flying animation completes
@@ -465,7 +471,8 @@
 
         const myConfetti = confetti.create(canvas, {
             resize: true,
-            useWorker: true
+            // Off the worker when captured: the capture clock only drives the main thread
+            useWorker: !capture
         });
 
         // Calculate the origin based on the flying player position (as fractions 0-1)
@@ -609,7 +616,7 @@
         });
         container.appendChild(canvas);
 
-        const myConfetti = confetti.create(canvas, { resize: true, useWorker: true });
+        const myConfetti = confetti.create(canvas, { resize: true, useWorker: !capture });
         const originX = x / container.offsetWidth;
         const originY = y / container.offsetHeight;
         const defaults = {
@@ -643,6 +650,7 @@
 <Modal
     bind:open
     fullscreen
+    dismissable={!capture}
     transition={scale}
     class="h-full overflow-hidden p-0"
     classes={{
@@ -656,7 +664,9 @@
         // Clean up when closing
         reset();
     }}>
-    <div class="draw-replay-container relative overflow-hidden p-2">
+    <div
+        class="draw-replay-container relative overflow-hidden p-2"
+        data-capture-clip={capture ? '' : undefined}>
         <!-- Flying Logo Animation -->
         {#if flyingLogo}
             {@const logoStyle =
@@ -706,55 +716,57 @@
             </div>
         {/if}
 
-        <div class="mb-2 flex items-center justify-between">
-            <h3 class="text-lg font-semibold">Team Draw Replay</h3>
-        </div>
-
-        <div class="controls mb-2 flex w-full items-center gap-2">
-            <ButtonGroup>
-                <Button
-                    id="play-button"
-                    size="xs"
-                    onclick={isPlaying ? pause : play}>
-                    {#if isPlaying}
-                        <PauseSolid class="h-4 w-4" />
-                    {:else}
-                        <PlaySolid class="h-4 w-4" />
-                    {/if}
-                </Button>
-
-                <Button
-                    id="previous-button"
-                    size="xs"
-                    onclick={previousStep}
-                    disabled={currentStep <= 0}>
-                    <BackwardStepSolid class="h-4 w-4" />
-                </Button>
-
-                <Button
-                    id="next-button"
-                    size="xs"
-                    onclick={nextStep}
-                    disabled={currentStep >= reversedDrawHistory.length}>
-                    <ForwardStepSolid class="h-4 w-4" />
-                </Button>
-
-                <Button
-                    size="xs"
-                    onclick={reset}
-                    id="reset-button">
-                    <ArrowRotateIcon class="h-3! w-3!" />
-                </Button>
-            </ButtonGroup>
-
-            <div class="flex items-center gap-2">
-                <Toggle
-                    bind:checked={showPlayerRankings}
-                    size="small">
-                    Show ELO
-                </Toggle>
+        {#if !capture}
+            <div class="mb-2 flex items-center justify-between">
+                <h3 class="text-lg font-semibold">Team Draw Replay</h3>
             </div>
-        </div>
+
+            <div class="controls mb-2 flex w-full items-center gap-2">
+                <ButtonGroup>
+                    <Button
+                        id="play-button"
+                        size="xs"
+                        onclick={isPlaying ? pause : play}>
+                        {#if isPlaying}
+                            <PauseSolid class="h-4 w-4" />
+                        {:else}
+                            <PlaySolid class="h-4 w-4" />
+                        {/if}
+                    </Button>
+
+                    <Button
+                        id="previous-button"
+                        size="xs"
+                        onclick={previousStep}
+                        disabled={currentStep <= 0}>
+                        <BackwardStepSolid class="h-4 w-4" />
+                    </Button>
+
+                    <Button
+                        id="next-button"
+                        size="xs"
+                        onclick={nextStep}
+                        disabled={currentStep >= reversedDrawHistory.length}>
+                        <ForwardStepSolid class="h-4 w-4" />
+                    </Button>
+
+                    <Button
+                        size="xs"
+                        onclick={reset}
+                        id="reset-button">
+                        <ArrowRotateIcon class="h-3! w-3!" />
+                    </Button>
+                </ButtonGroup>
+
+                <div class="flex items-center gap-2">
+                    <Toggle
+                        bind:checked={showPlayerRankings}
+                        size="small">
+                        Show ELO
+                    </Toggle>
+                </div>
+            </div>
+        {/if}
 
         {#snippet potDisplay(
             /** @type {string} */ potName,

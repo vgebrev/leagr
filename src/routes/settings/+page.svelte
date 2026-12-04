@@ -16,6 +16,7 @@
     import GameTimerSettings from './components/GameTimerSettings.svelte';
     import DisciplineSettings from './components/DisciplineSettings.svelte';
     import MomentumSettings from './components/MomentumSettings.svelte';
+    import WhatsAppSettings from './components/WhatsAppSettings.svelte';
     import BehaviorToggles from './components/BehaviorToggles.svelte';
     import AvatarApprovalQueue from '#components/avatars/AvatarApprovalQueue.svelte';
     import {
@@ -240,6 +241,9 @@
                     bind:leagueSettings
                     onSave={saveLeagueSettings} />
                 <MomentumSettings
+                    bind:leagueSettings
+                    onSave={saveLeagueSettings} />
+                <WhatsAppSettings
                     bind:leagueSettings
                     onSave={saveLeagueSettings} />
             </div>

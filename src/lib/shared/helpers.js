@@ -65,8 +65,9 @@ export function isDateInPast(date, hours = 0) {
 /**
  * @param {string | null | undefined} dateString
  * @param {LeagueSettings | null | undefined} settings
+ * @param {Date} [now] - The moment to judge by (injectable for server-side callers' tests)
  */
-export function isCompetitionEnded(dateString, settings) {
+export function isCompetitionEnded(dateString, settings, now = new Date()) {
     if (!dateString) return false;
 
     if (!settings || !settings.registrationWindow?.enabled) {
@@ -80,7 +81,7 @@ export function isCompetitionEnded(dateString, settings) {
     );
     competitionEndDate.setHours(hours, minutes, 0, 0);
 
-    return new Date() > competitionEndDate;
+    return now > competitionEndDate;
 }
 
 /**
@@ -92,8 +93,23 @@ export function isCompetitionEnded(dateString, settings) {
  * @param {LeagueSettings | null | undefined} settings
  */
 export function isRegistrationOpen(dateString, settings) {
-    if (!dateString) return true;
-    if (!settings?.registrationWindow?.enabled) return true;
+    const opensAt = registrationOpensAt(dateString, settings);
+    return opensAt === null || new Date() >= opensAt;
+}
+
+/**
+ * The moment the session's registration window opens, or null when there is no window
+ * (no date, or the league has the window disabled) - i.e. registration is always open.
+ *
+ * The single definition of "open", shared by isRegistrationOpen() and the scheduler that
+ * announces it, so the two can never disagree.
+ * @param {string | null | undefined} dateString
+ * @param {LeagueSettings | null | undefined} settings
+ * @returns {Date | null}
+ */
+export function registrationOpensAt(dateString, settings) {
+    if (!dateString) return null;
+    if (!settings?.registrationWindow?.enabled) return null;
 
     const [hours, minutes] = settings.registrationWindow.startTime.split(':').map(Number);
 
@@ -101,7 +117,7 @@ export function isRegistrationOpen(dateString, settings) {
     openDate.setDate(openDate.getDate() + settings.registrationWindow.startDayOffset);
     openDate.setHours(hours, minutes, 0, 0);
 
-    return new Date() >= openDate;
+    return openDate;
 }
 
 /**
@@ -358,4 +374,26 @@ export function formatCupRound(round) {
             }
             return round;
     }
+}
+
+/**
+ * Wait for a promise, but no longer than `ms`: resolves with its value if it settles in
+ * time, otherwise (or if it rejects) with `fallback`. Never rejects. The timer is cleared
+ * as soon as either side wins, so it never holds a process open.
+ * @template T, F
+ * @param {Promise<T>} promise
+ * @param {number} ms
+ * @param {F} fallback
+ * @returns {Promise<T | F>}
+ */
+export function settleWithin(promise, ms, fallback) {
+    /** @type {ReturnType<typeof setTimeout> | undefined} */
+    let timer;
+    /** @type {Promise<F>} */
+    const timeout = new Promise((resolve) => {
+        timer = setTimeout(() => resolve(fallback), ms);
+    });
+    return Promise.race([promise.catch(() => fallback), timeout]).finally(() =>
+        clearTimeout(timer)
+    );
 }

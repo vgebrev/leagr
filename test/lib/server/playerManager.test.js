@@ -200,7 +200,8 @@ describe('PlayerManager', () => {
 
             expect(result).toEqual({
                 players: { available: ['Jane'], waitingList: [] },
-                teams: expect.any(Object)
+                teams: expect.any(Object),
+                previous: { location: 'available', isAssigned: false }
             });
         });
 
@@ -236,8 +237,24 @@ describe('PlayerManager', () => {
             );
             expect(result).toEqual({
                 players: { available: ['Jane'], waitingList: [] },
-                teams: expect.any(Object)
+                teams: expect.any(Object),
+                previous: { location: 'available', teamName: 'Team A', isAssigned: true }
             });
+        });
+
+        // The DELETE route raises player.removed from this, and cannot see it afterwards.
+        it('should report a waiting-list player as previously waiting', async () => {
+            vi.spyOn(playerManager, 'getData').mockResolvedValue({
+                players: { available: ['Jane'], waitingList: ['John', 'Kim'] },
+                teams: {},
+                settings: { playerLimit: 1 }
+            });
+            mockData.setMany.mockResolvedValue({});
+
+            const result = await playerManager.removePlayer('John');
+
+            expect(result.previous).toEqual({ location: 'waiting', isAssigned: false });
+            expect(result.players.waitingList).toEqual(['Kim']);
         });
     });
 

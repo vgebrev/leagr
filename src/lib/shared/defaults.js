@@ -25,6 +25,9 @@ export const LEAGUE_ONLY_SETTINGS = [
     'gameDurationMinutes',
     'lastPlayEnabled',
     'lastPlaySeconds',
+    // WhatsApp group notifications. Like fantasy, absent from `defaultSettings`; resolved by
+    // getEffectiveWhatsAppSettings().
+    'whatsapp',
     // Weekly fantasy overrides. Deliberately absent from `defaultSettings`: the top-level
     // merge is shallow, and resolveFantasyConfig() already deep-merges every nested default.
     'fantasy'
@@ -125,6 +128,35 @@ export function getEffectiveMomentumSettings(leagueSettings) {
         enabled: overrides?.enabled ?? defaults.enabled,
         ballers: { ...defaults.ballers, ...overrides?.ballers },
         champions: { ...defaults.champions, ...overrides?.champions }
+    };
+}
+
+/** @type {WhatsAppSettings} */
+export const defaultWhatsAppSettings = {
+    enabled: false,
+    groupName: '',
+    notifications: {
+        registrationOpen: true,
+        drawReplay: true,
+        playerRemoved: true
+    }
+};
+
+/**
+ * Effective WhatsApp settings: league overrides deep-merged over defaults (the top-level
+ * settings merge is shallow, so a partial block would otherwise lose nested defaults).
+ * @param {Partial<LeagueSettings> | null | undefined} leagueSettings
+ * @returns {WhatsAppSettings}
+ */
+export function getEffectiveWhatsAppSettings(leagueSettings) {
+    const overrides = leagueSettings?.whatsapp;
+    return {
+        enabled: overrides?.enabled ?? defaultWhatsAppSettings.enabled,
+        groupName: overrides?.groupName ?? defaultWhatsAppSettings.groupName,
+        notifications: {
+            ...defaultWhatsAppSettings.notifications,
+            ...overrides?.notifications
+        }
     };
 }
 

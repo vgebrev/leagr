@@ -36,6 +36,50 @@ describe('Data Service', () => {
         vi.restoreAllMocks();
     });
 
+    describe('setIfAbsent', () => {
+        it('sets a missing key and reports that it did', async () => {
+            await data.set('teams', testDate, { blue: [] }, {}, true, testLeagueId);
+
+            expect(
+                await data.setIfAbsent('notificationsSent.drawMedia', testDate, 'T1', testLeagueId)
+            ).toBe(true);
+            expect(await data.get('notificationsSent.drawMedia', testDate, testLeagueId)).toBe(
+                'T1'
+            );
+            expect(await data.get('teams', testDate, testLeagueId)).toEqual({ blue: [] });
+        });
+
+        it('leaves an existing value alone and reports that it did not set it', async () => {
+            await data.setIfAbsent('notificationsSent.drawMedia', testDate, 'T1', testLeagueId);
+
+            expect(
+                await data.setIfAbsent('notificationsSent.drawMedia', testDate, 'T2', testLeagueId)
+            ).toBe(false);
+            expect(await data.get('notificationsSent.drawMedia', testDate, testLeagueId)).toBe(
+                'T1'
+            );
+        });
+
+        it('creates the file when the session has none', async () => {
+            expect(await data.setIfAbsent('marker', testDate, 1, testLeagueId)).toBe(true);
+            expect(await data.get('marker', testDate, testLeagueId)).toBe(1);
+        });
+
+        // Two draws racing for the same session: exactly one wins the claim.
+        it('lets exactly one of several concurrent calls set the value', async () => {
+            const results = await Promise.all(
+                ['a', 'b', 'c', 'd'].map((v) =>
+                    data.setIfAbsent('claim', testDate, v, testLeagueId)
+                )
+            );
+            expect(results.filter(Boolean)).toHaveLength(1);
+        });
+
+        it('rejects an invalid date', async () => {
+            expect(await data.setIfAbsent('x', 'nope', 1, testLeagueId)).toBe(false);
+        });
+    });
+
     describe('set and get', () => {
         it('should set and get a simple value', async () => {
             await data.set('players.available', testDate, 'John', [], false, testLeagueId);

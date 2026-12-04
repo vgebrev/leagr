@@ -51,6 +51,12 @@ Features include:
     - Team Categories
     - Fun/Stats Categories
     - Background Music
+- **WhatsApp Group Announcements**
+    - Posts to the league's WhatsApp group from a dedicated, paired number (disabled by default).
+    - Announces when registration opens, with a link to sign up.
+    - Announces dropouts, so a freed place can be filled.
+    - Posts a video of the draw replay, set to music, then a screenshot of the teams.
+    - Each announcement can be switched on or off per league in Settings.
 - **Fantasy League**
     - Weekly mini-game: pick a squad of five from the session's signups within a budget.
     - Player prices derived from expected fantasy points, moving with the signup pool until kick-off.
@@ -163,6 +169,7 @@ MAILGUN_API_KEY=your-mailgun-api-key
 MAILGUN_DOMAIN=your-mailgun-domain.com
 BODY_SIZE_LIMIT=6291456
 LOG_LEVEL=info
+TZ=Africa/Johannesburg
 OPENAI_API_KEY=sk-...
 ENV
 chmod 600 leagr.env
@@ -212,6 +219,12 @@ those headers, so bind it to loopback and point the proxy at `127.0.0.1` explici
 - `LOGS_DIR`: Directory path for application logs (default: /app/logs). Mount as volume for persistent logs
 - `LOG_LEVEL`: The level of logging messages to keep in the application log. Possible values: debug, info, warn, or error (default: info)
 - `OPENAI_API_KEY`: An active OpenAI API Key for team logo generation
+- `WHATSAPP_ENABLED`: `true` to connect the paired WhatsApp number for group notifications (default: off). Pair it first with `npm run whatsapp:pair`, which shows a QR to scan from the phone's Linked devices screen
+- `WHATSAPP_AUTH_PATH`: WhatsApp session directory (default: `data/whatsapp-auth/`). It holds credentials; it must be writable by the container user (uid 65532), and only one running deployment may use it at a time
+- `WHATSAPP_DEV_DESTINATION`: Testing only. A phone number (e.g. `27821234567`) that receives every WhatsApp message instead of the league groups
+- `CAPTURE_URL`: Base URL of the `leagr-capture` service (`capture/`), which records the draw replay video and screenshots the teams for WhatsApp, e.g. `http://leagr-capture:3000` on a shared Docker network. Without it, draw media is not sent. `deploy.sh` sets it when `CAPTURE_ENABLED=true` in `deploy.env`, and runs the service with the soundtrack directory from `REMOTE_MUSIC_DIR` mounted read-only (the MP3s are never committed: see `capture/music/LICENSES.md`)
+- `SCHEDULER_ENABLED`: `true`/`false` to override the time-based event scheduler (default: on in production)
+- `TZ`: IANA time zone of your league, e.g. `Africa/Johannesburg`. League time controls (registration window, team draw time, session lock) are wall-clock times that the server evaluates in the container's time zone. The image defaults to UTC, so without this every server-side window is shifted by your UTC offset (the browser still shows the right times, which hides the problem). `deploy.sh` sets it from `APP_TZ` in `deploy.env`
 
 **Notes:**
 

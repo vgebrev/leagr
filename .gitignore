@@ -53,3 +53,7 @@ RELEASE-NOTES-v*.md
 
 # Scratchpad work area
 /scratchpad/
+
+# Draw replay soundtrack: the audio stays out of the public repo (see capture/music/LICENSES.md)
+/capture/music/*
+!/capture/music/LICENSES.md

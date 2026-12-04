@@ -166,6 +166,10 @@ export const reservedLeagueNames = [
     'vendor',
     'supplier',
 
+    // Non-league directories under DATA_DIR. Leagues are stored in data/{subdomain}/,
+    // so each of these must stay unclaimable as a league name.
+    'whatsapp-auth',
+
     // App-specific (Leagr)
     'administrator',
     'moderator',

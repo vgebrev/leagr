@@ -1,7 +1,7 @@
 {
     "name": "leagr",
     "private": true,
-    "version": "2.31.1",
+    "version": "2.32.2",
     "description": "A SvelteKit application for managing a social (football) leagues.",
     "author": "Veli Gebrev",
     "type": "module",
@@ -26,7 +26,8 @@
         "posttest": "node -e \"import('./test/setup/globalTeardown.js').then(m => m.default())\"",
         "test:backend": "vitest run --config vitest.config.js",
         "test:frontend": "vitest run --config vitest.svelte.config.js",
-        "test:ui": "vitest --ui --config vitest.svelte.config.js"
+        "test:ui": "vitest --ui --config vitest.svelte.config.js",
+        "whatsapp:pair": "node scripts/whatsapp-pair.mjs"
     },
     "devDependencies": {
         "@eslint/compat": "^2.1.1",
@@ -51,6 +52,7 @@
         "prettier": "^3.9.6",
         "prettier-plugin-svelte": "^4.1.1",
         "prettier-plugin-tailwindcss": "^0.8.1",
+        "qrcode-terminal": "0.12.0",
         "svelte": "^5.57.1",
         "svelte-check": "^4.7.6",
         "tailwindcss": "^4.3.3",
@@ -60,6 +62,7 @@
     },
     "dependencies": {
         "async-mutex": "^0.5.0",
+        "baileys": "7.0.1",
         "canvas-confetti": "^1.9.4",
         "flowbite": "^4.0.2",
         "flowbite-svelte": "^1.33.1",

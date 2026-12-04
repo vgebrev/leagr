@@ -22,3 +22,6 @@ scripts
 # bundle. Production gets its config from `docker run -e` instead (see deploy.sh).
 .env
 .env.*
+
+# Built separately (its own context and .dockerignore); keeps local soundtrack MP3s out of the app build
+capture

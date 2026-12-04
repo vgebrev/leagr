@@ -5,6 +5,7 @@ import {
     validateAndSanitizePlayerName,
     validatePlayerNameForUI,
     isValidSubdomain,
+    validateWhatsAppSettings,
     generateAccessCode,
     validateDateParameter,
     parseRequestBody,
@@ -369,6 +370,13 @@ describe('Other Validation Functions', () => {
             expect(isValidSubdomain('ab')).toBe(false); // too short
             expect(isValidSubdomain('-abc')).toBe(false); // starts with hyphen
             expect(isValidSubdomain('abc-')).toBe(false); // ends with hyphen
+        });
+
+        // Leagues live in data/{subdomain}/, so a non-league directory under DATA_DIR
+        // must never be claimable as a league (or resolvable from a Host header).
+        it('should reject names of non-league data directories', () => {
+            expect(isValidSubdomain('whatsapp-auth')).toBe(false);
+            expect(isValidSubdomain('WhatsApp-Auth')).toBe(false);
         });
     });
 
@@ -1223,5 +1231,60 @@ describe('validateCompetitionOperationsAllowed', () => {
                 validateCompetitionOperationsAllowed('2025-04-19', settings, '2025-04-19').isValid
             ).toBe(true);
         });
+    });
+});
+
+describe('validateWhatsAppSettings', () => {
+    const valid = {
+        enabled: true,
+        groupName: '  Saturday 5s ⚽ ',
+        notifications: { registrationOpen: true, drawReplay: false, playerRemoved: true }
+    };
+
+    it('accepts a full block and trims the group name', () => {
+        const result = validateWhatsAppSettings(valid);
+        expect(result).toEqual({
+            isValid: true,
+            value: { ...valid, groupName: 'Saturday 5s ⚽' }
+        });
+    });
+
+    it('fills missing fields from the defaults', () => {
+        expect(validateWhatsAppSettings({ enabled: false })).toEqual({
+            isValid: true,
+            value: {
+                enabled: false,
+                groupName: '',
+                notifications: { registrationOpen: true, drawReplay: true, playerRemoved: true }
+            }
+        });
+    });
+
+    it('drops unknown keys', () => {
+        const result = validateWhatsAppSettings({ ...valid, jid: 'x@g.us', extra: 1 });
+        expect(result.isValid && Object.keys(result.value).sort()).toEqual([
+            'enabled',
+            'groupName',
+            'notifications'
+        ]);
+    });
+
+    it('requires a group name when enabled', () => {
+        expect(validateWhatsAppSettings({ ...valid, groupName: '   ' })).toMatchObject({
+            isValid: false,
+            error: expect.stringContaining('group name')
+        });
+    });
+
+    it.each([
+        ['a non-object', 'yes'],
+        ['an array', []],
+        ['a non-boolean enabled', { enabled: 'true' }],
+        ['a non-string group name', { groupName: 42 }],
+        ['an over-long group name', { groupName: 'x'.repeat(101) }],
+        ['a non-object notifications', { notifications: true }],
+        ['a non-boolean toggle', { notifications: { playerRemoved: 'no' } }]
+    ])('rejects %s', (_label, value) => {
+        expect(validateWhatsAppSettings(value).isValid).toBe(false);
     });
 });

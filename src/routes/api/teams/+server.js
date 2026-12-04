@@ -4,10 +4,12 @@ import { createPlayerManager, PlayerError } from '#lib/server/playerManager.js';
 import { createTeamGenerator, TeamError } from '#lib/server/teamGenerator.js';
 import { createPlayerAccessControl } from '#lib/server/playerAccessControl.js';
 import { buildTeamGenerationContext } from '#lib/server/teamGenerationContext.js';
-import { createTeamLogoManager } from '#lib/server/teamLogoManager.js';
+import { createTeamLogoManager, LOGO_WAIT_CEILING_MS } from '#lib/server/teamLogoManager.js';
 import { validateLeagueForAPI } from '#lib/server/league.js';
 import { logger } from '#lib/server/logger.js';
 import { data } from '#lib/server/data.js';
+import { appEvents } from '#lib/server/events.js';
+import { errorMessage, settleWithin } from '#lib/shared/helpers.js';
 import {
     validateDateParameter,
     parseRequestBody,
@@ -178,25 +180,37 @@ export const POST = async ({ request, url, locals }) => {
             );
         }
 
-        // Trigger logo generation asynchronously (fire-and-forget) if enabled
+        // Logo generation runs in the background (the response never waits for it). Its
+        // outcome is kept, not discarded: teams.drawn is raised once the logos have settled,
+        // so the draw replay is recorded with them in place.
+        /** @type {Promise<DrawLogosOutcome>} */
+        let logosSettled;
         if (settings.teamLogos?.enabled) {
             logger.info('[teamLogos] Logo generation enabled, triggering for draw', {
                 date: dateValidation.date,
                 teams: Object.keys(result.teams)
             });
-            createTeamLogoManager()
+            logosSettled = createTeamLogoManager()
                 .setLeague(leagueId)
                 .generateLogosForDraw(dateValidation.date, result.teams)
-                .catch((err) =>
+                .catch((err) => {
                     logger.error('[teamLogos] Unhandled error in generateLogosForDraw', {
-                        error: err.message
-                    })
-                );
+                        error: errorMessage(err)
+                    });
+                    return /** @type {DrawLogosOutcome} */ ('partial');
+                });
         } else {
             logger.info('[teamLogos] Logo generation disabled, skipping', {
                 teamLogos: settings.teamLogos
             });
+            logosSettled = Promise.resolve('disabled');
         }
+        const drawDate = dateValidation.date;
+        void settleWithin(
+            logosSettled,
+            LOGO_WAIT_CEILING_MS,
+            /** @type {const} */ ('partial')
+        ).then((logos) => appEvents.emit('teams.drawn', { leagueId, date: drawDate, logos }));
 
         // Validate and clean-up any inconsistencies
         await playerManager.validateAndCleanup();

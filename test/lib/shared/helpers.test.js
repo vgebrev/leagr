@@ -5,7 +5,8 @@ import {
     isRegistrationOpen,
     hasSessionStarted,
     ordinal,
-    formatCupRound
+    formatCupRound,
+    settleWithin
 } from '#lib/shared/helpers.js';
 
 describe('isRegistrationOpen', () => {
@@ -358,5 +359,33 @@ describe('formatCupRound', () => {
     it('returns null when there is no round', () => {
         expect(formatCupRound(null)).toBeNull();
         expect(formatCupRound(undefined)).toBeNull();
+    });
+});
+
+describe('settleWithin', () => {
+    beforeEach(() => vi.useFakeTimers());
+    afterEach(() => vi.useRealTimers());
+
+    it('resolves with the value when the promise settles in time', async () => {
+        const result = settleWithin(Promise.resolve('ready'), 1000, 'late');
+        await expect(result).resolves.toBe('ready');
+    });
+
+    it('resolves with the fallback when the promise is too slow', async () => {
+        const never = new Promise(() => {});
+        const result = settleWithin(never, 1000, 'late');
+        await vi.advanceTimersByTimeAsync(1000);
+        await expect(result).resolves.toBe('late');
+    });
+
+    it('resolves with the fallback when the promise rejects', async () => {
+        await expect(settleWithin(Promise.reject(new Error('x')), 1000, 'late')).resolves.toBe(
+            'late'
+        );
+    });
+
+    it('clears its timer once settled', async () => {
+        await settleWithin(Promise.resolve('ready'), 1000, 'late');
+        expect(vi.getTimerCount()).toBe(0);
     });
 });

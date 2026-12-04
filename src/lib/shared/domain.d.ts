@@ -137,6 +137,21 @@ declare global {
         squad?: Partial<FantasySquadConfig>;
     }
 
+    /** Which events a league announces in its WhatsApp group. */
+    interface WhatsAppNotificationToggles {
+        registrationOpen: boolean;
+        drawReplay: boolean;
+        playerRemoved: boolean;
+    }
+
+    /** A league's WhatsApp group notifications (info.json settings.whatsapp). */
+    interface WhatsAppSettings {
+        enabled: boolean;
+        /** The group's display name, exactly as it appears in WhatsApp. */
+        groupName: string;
+        notifications: WhatsAppNotificationToggles;
+    }
+
     interface LeagueSettings {
         competitionDays: number[];
         registrationWindow: RegistrationWindow;
@@ -153,6 +168,7 @@ declare global {
         teamLogos?: TeamLogosSettings;
         momentum?: MomentumSettings;
         fantasy?: FantasySettings;
+        whatsapp?: WhatsAppSettings;
     }
 
     /**
@@ -1293,6 +1309,41 @@ declare global {
         biggestMarginWin: YearRecapMarginFact | null;
         mostGoalsSession: YearRecapGoalsSession | null;
         fewestGoalsSession: YearRecapGoalsSession | null;
+    }
+
+    /** Where a player sits in a session: which list, and which team if assigned. */
+    interface PlayerLocation {
+        location: 'available' | 'waiting' | null;
+        teamName?: string;
+        isAssigned: boolean;
+    }
+
+    /** Outcome of a draw's AI logo generation, as far as the draw-media pipeline cares. */
+    type DrawLogosOutcome = 'ready' | 'partial' | 'disabled';
+
+    /**
+     * Application events (src/lib/server/events.js): event name → payload.
+     * Raised by API routes after an operation succeeds, and by the scheduler.
+     */
+    interface AppEventMap {
+        /** The session's registration window opened. Raised by the scheduler. */
+        'registration.opened': { leagueId: string; date: string };
+        /** Teams were generated, and the draw's logos have settled (or the wait timed out). */
+        'teams.drawn': { leagueId: string; date: string; logos: DrawLogosOutcome };
+        /**
+         * A player was removed from the session. Describes where they were *before* removal;
+         * the counts describe the session *after* it.
+         */
+        'player.removed': {
+            leagueId: string;
+            date: string;
+            playerName: string;
+            wasAvailable: boolean;
+            team: string | null;
+            availableCount: number;
+            playerLimit: number;
+            nextOnWaitingList: string | null;
+        };
     }
 
     interface YearRecapData {

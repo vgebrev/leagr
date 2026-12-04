@@ -78,7 +78,7 @@ export class PlayerState {
     /**
      * Get a player's current location/status
      * @param {string} playerName
-     * @returns {{ location: 'available'|'waiting'|null, teamName?: string, isAssigned: boolean }}
+     * @returns {PlayerLocation}
      */
     getPlayerLocation(playerName) {
         if (this.players.available.includes(playerName)) {
@@ -1081,18 +1081,30 @@ export class PlayerManager {
     }
 
     /**
-     * Remove a player from the lists and from any teams they're assigned to
+     * Remove a player from the lists and from any teams they're assigned to.
+     *
+     * Also returns where the player was before removal (`previous`), read inside the same
+     * transaction - callers cannot recover it from the post-removal lists.
      * @param {string} playerName
+     * @returns {Promise<{players: PlayersData, teams: TeamsData, previous: PlayerLocation}>}
      */
     async removePlayer(playerName) {
-        return await this.executeTransaction((state) => {
+        // A holder rather than a `let`: TypeScript does not see assignments made inside the
+        // callback, and would narrow a `let previous = null` to `null` at the return.
+        /** @type {{location: PlayerLocation | null}} */
+        const prior = { location: null };
+        const result = await this.executeTransaction((state) => {
             // Enforce ownership when removing completely
             this.#ensureOwnerOrAdminSync(playerName);
+            prior.location = state.getPlayerLocation(playerName);
             const ns = state.removePlayer(playerName);
             // Remove owner mapping after complete removal
             this.#deleteOwnerSync(playerName);
             return ns;
         });
+        // The transaction throws if the player is not registered, so this is always set.
+        const previous = prior.location ?? { location: null, isAssigned: false };
+        return { ...result, previous };
     }
 
     /**
