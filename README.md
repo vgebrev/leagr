@@ -51,6 +51,12 @@ Features include:
     - Team Categories
     - Fun/Stats Categories
     - Background Music
+- **WhatsApp Group Announcements**
+    - Posts to the league's WhatsApp group from a dedicated, paired number (disabled by default).
+    - Announces when registration opens, with a link to sign up.
+    - Announces dropouts, so a freed place can be filled.
+    - Posts a video of the draw replay, set to music, then a screenshot of the teams.
+    - Each announcement can be switched on or off per league in Settings.
 - **Fantasy League**
     - Weekly mini-game: pick a squad of five from the session's signups within a budget.
     - Player prices derived from expected fantasy points, moving with the signup pool until kick-off.
