@@ -527,9 +527,10 @@ else
     rollback "New container failed to start properly"
 fi
 
-# From inside the app container: proves the network, the name and CAPTURE_URL end to end
+# From inside the app container: proves the network, the name and CAPTURE_URL end to end.
+# The app image is distroless: node is not on PATH, so call it by its full path.
 if [[ "$CAPTURE_READY" == true ]]; then
-    if ssh "$REMOTE_HOST" "docker exec ${APP_NAME} node -e \"fetch(process.env.CAPTURE_URL + '/health').then(r => r.text()).then(console.log)\"" \
+    if ssh "$REMOTE_HOST" "docker exec ${APP_NAME} /nodejs/bin/node -e \"fetch(process.env.CAPTURE_URL + '/health').then(r => r.text()).then(console.log)\"" \
         | grep -q '"ok":true'; then
         print_step "App reaches the capture service"
     else
