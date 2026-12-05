@@ -2,6 +2,8 @@ import { describe, it, expect, vi, afterEach } from 'vitest';
 import {
     getCaptureMode,
     setCaptureState,
+    finishCaptureAfter,
+    FINAL_TEAMS_HOLD_MS,
     teamLogoUrls,
     preloadImages,
     CAPTURE_START_EVENT
@@ -25,6 +27,20 @@ describe('client capture helpers', () => {
     it('publishes the state on <html> for the capture service', () => {
         setCaptureState('ready');
         expect(document.documentElement.dataset.capture).toBe('ready');
+    });
+
+    it('holds the final teams on screen for 8 s before reporting done', () => {
+        vi.useFakeTimers();
+        try {
+            expect(FINAL_TEAMS_HOLD_MS).toBe(8000);
+            finishCaptureAfter(FINAL_TEAMS_HOLD_MS);
+            vi.advanceTimersByTime(7999);
+            expect(document.documentElement.dataset.capture).toBeUndefined();
+            vi.advanceTimersByTime(1);
+            expect(document.documentElement.dataset.capture).toBe('done');
+        } finally {
+            vi.useRealTimers();
+        }
     });
 
     it('names a start event', () => {

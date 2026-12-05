@@ -618,6 +618,18 @@ describe('PlayerManager', () => {
             expect(saved.playerOwners).toEqual({ W1: 'owner-w1' });
         });
 
+        // The teams DELETE route raises player.removed from this, and cannot see it afterwards.
+        it('reports where a player removed from a team was before removal', async () => {
+            const result = await playerManager.removePlayerFromTeam('A1', 'Blue', 'no-show');
+
+            expect(result.previous).toEqual({
+                location: 'available',
+                teamName: 'Blue',
+                isAssigned: true
+            });
+            expect(result.teams.Blue).toEqual(['A2']);
+        });
+
         it('rejects a move that takes the old team below the minimum team size', async () => {
             vi.spyOn(playerManager, 'getData').mockResolvedValue({
                 players: { available: ['A1', 'A2', 'B1'], waitingList: [] },

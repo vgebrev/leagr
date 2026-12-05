@@ -17,6 +17,8 @@
     import {
         getCaptureMode,
         setCaptureState,
+        finishCaptureAfter,
+        FINAL_TEAMS_HOLD_MS,
         teamLogoUrls,
         preloadImages,
         CAPTURE_START_EVENT
@@ -206,7 +208,9 @@
             drawHistory={replayData}
             {date}
             capture={captureMode === 'replay'}
-            onfinish={captureMode === 'replay' ? () => setCaptureState('done') : undefined}
+            onfinish={captureMode === 'replay'
+                ? () => finishCaptureAfter(FINAL_TEAMS_HOLD_MS)
+                : undefined}
             bind:open={showReplay} />
     {/if}
 </div>
