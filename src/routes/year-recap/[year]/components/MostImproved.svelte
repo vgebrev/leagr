@@ -3,17 +3,20 @@
     import AnimatedIn from './AnimatedIn.svelte';
     import Avatar from '#components/avatars/Avatar.svelte';
 
-    /** @type {{ data: YearRecapMostImprovedEntry[] | null, initialDelay?: number, duration?: number }} */
-    let { data, initialDelay = 400, duration = 400 } = $props();
+    /** @type {{ data: YearRecapMostImprovedEntry[] | null, year: number, initialDelay?: number, duration?: number }} */
+    let { data, year, initialDelay = 400, duration = 400 } = $props();
 
     const medals = ['🥇', '🥈', '🥉'];
     const itemStagger = 200; // Delay increment per medal
+
+    // Every entry shares one baseline: last year's final rank when that year was ranked
+    const vsLastYear = $derived(!!data?.length && data[0].previousYearRank != null);
 </script>
 
 <SlideCard
     icon="📈"
     heading="Most Improved"
-    description="Biggest Rank Climbers">
+    description={vsLastYear ? `Biggest Climbers Since ${year - 1}` : 'Biggest Rank Climbers'}>
     <div class="mt-4 space-y-3">
         {#if data && data.length > 0}
             {#each data as player, index (index)}
@@ -36,7 +39,12 @@
                                     {player.name}
                                 </div>
                                 <div class="text-xs text-gray-500 md:text-sm dark:text-gray-400">
-                                    Start #{player.startingRank} • Low #{player.lowestRank} • Now #{player.currentRank}
+                                    {#if player.previousYearRank != null}
+                                        {year - 1} #{player.previousYearRank} • Now #{player.currentRank}
+                                    {:else}
+                                        Start #{player.startingRank} • Low #{player.lowestRank} • Now
+                                        #{player.currentRank}
+                                    {/if}
                                 </div>
                             </div>
                         </div>

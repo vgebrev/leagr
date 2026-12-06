@@ -1179,6 +1179,10 @@ declare global {
         totalMatches: number;
         totalPlayers: number;
         totalGoals: number;
+        /** Tracked action totals; 0 in a year (or before the date) they weren't tracked. */
+        totalSaves: number;
+        totalAttackActions: number;
+        totalDefenseActions: number;
         firstSession: string;
         lastSession: string;
     }
@@ -1198,6 +1202,8 @@ declare global {
         startingRank: number;
         lowestRank: number;
         currentRank: number;
+        /** Final rank the previous year; null when that year has no rankings (lowest rank is the baseline). */
+        previousYearRank: number | null;
         rankImprovement: number;
         rankingPoints: number;
     };
@@ -1209,9 +1215,11 @@ declare global {
         rankingPoints: number;
     };
 
-    type YearRecapPlayerVotesEntry = YearRecapPlayerAvatar & { votes: number };
+    /** `place` is a sports ranking: players level on votes share it, the next is skipped (1, 1, 3). */
+    type YearRecapPlayerVotesEntry = YearRecapPlayerAvatar & { votes: number; place: number };
 
     interface YearRecapPlayersFavourite {
+        /** Everyone placed 1st-3rd - more than three when places are shared. */
         topThree: YearRecapPlayerVotesEntry[];
         otherNominations: YearRecapPlayerVotesEntry[];
     }
@@ -1279,6 +1287,18 @@ declare global {
     interface YearRecapBottle {
         leagueSecond: YearRecapBottleEntry[];
         cupFinalLosses: YearRecapBottleEntry[];
+    }
+
+    /** A Stars of the Day category over the year: its top 3 by season total. */
+    interface YearRecapStarAward {
+        type: BallerAwardType;
+        /**
+         * Top 3 by `total` (the stat summed over the year), with the times they took the
+         * award and their longest run of consecutive appearances taking it.
+         */
+        top: Array<
+            YearRecapPlayerAvatar & { total: number; awards: number; longestStreak: number }
+        >;
     }
 
     interface YearRecapMatchFact {
@@ -1359,6 +1379,8 @@ declare global {
         underdogs: YearRecapTeamHighlight | null;
         trueColours: YearRecapTrueColoursEntry[];
         bottle: YearRecapBottle;
+        /** In slide order: Golden Glove, Playmaker, Brick Wall, Golden Boot, MVP. */
+        starAwards: YearRecapStarAward[];
         funFacts: YearRecapFunFacts;
     }
 }
