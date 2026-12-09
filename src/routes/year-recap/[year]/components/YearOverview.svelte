@@ -17,9 +17,13 @@
     // Action stats only exist once tracking started - hide any the year never recorded
     const actions = $derived(
         [
-            { label: 'Saves', value: data?.totalSaves || 0 },
-            { label: 'Attack', value: data?.totalAttackActions || 0 },
-            { label: 'Defence', value: data?.totalDefenseActions || 0 }
+            { label: 'Saves', short: 'Saves', value: data?.totalSaves || 0 },
+            { label: 'Attack Actions', short: 'Att Actions', value: data?.totalAttackActions || 0 },
+            {
+                label: 'Defence Actions',
+                short: 'Def Actions',
+                value: data?.totalDefenseActions || 0
+            }
         ].filter((stat) => stat.value > 0)
     );
 </script>
@@ -66,8 +70,9 @@
                                 {stat.value}
                             </div>
                             <div
-                                class="text-xs font-medium text-gray-700 md:text-sm dark:text-gray-300">
-                                {stat.label}
+                                class="text-xs font-medium whitespace-nowrap text-gray-700 md:text-sm dark:text-gray-300">
+                                <span class="md:hidden">{stat.short}</span>
+                                <span class="hidden md:inline">{stat.label}</span>
                             </div>
                         </div>
                     </AnimatedIn>

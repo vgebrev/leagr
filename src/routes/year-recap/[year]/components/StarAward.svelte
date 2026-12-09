@@ -12,8 +12,8 @@
     /** @type {Record<BallerAwardType, { description: string, statLabel: string }>} */
     const COPY = {
         goldenGlove: { description: 'Most Saves', statLabel: 'Saves' },
-        playmaker: { description: 'Most Attack Contributions', statLabel: 'Attack' },
-        brickWall: { description: 'Most Defence Contributions', statLabel: 'Defence' },
+        playmaker: { description: 'Most Attack Contributions', statLabel: 'Contributions' },
+        brickWall: { description: 'Most Defence Contributions', statLabel: 'Contributions' },
         goldenBoot: { description: 'Most Goals', statLabel: 'Goals' },
         mvp: { description: 'Most Total Contributions', statLabel: 'Contributions' }
     };
