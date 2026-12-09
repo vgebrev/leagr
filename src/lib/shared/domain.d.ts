@@ -1215,11 +1215,11 @@ declare global {
         rankingPoints: number;
     };
 
-    /** `place` is a sports ranking: players level on votes share it, the next is skipped (1, 1, 3). */
+    /** `place` is a dense ranking: players level on votes share it, the next is not skipped (1, 2, 2, 3). */
     type YearRecapPlayerVotesEntry = YearRecapPlayerAvatar & { votes: number; place: number };
 
     interface YearRecapPlayersFavourite {
-        /** Everyone placed 1st-3rd - more than three when places are shared. */
+        /** Every 1st, 2nd and 3rd place - more than three players when places are shared. */
         topThree: YearRecapPlayerVotesEntry[];
         otherNominations: YearRecapPlayerVotesEntry[];
     }

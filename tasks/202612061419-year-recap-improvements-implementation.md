@@ -31,8 +31,8 @@ Changes to the year recap (`/year-recap/[year]`), followed by a round of review 
    share that width (the current slide's pill takes a double share), so the whole strip is
    tappable. `SlideCard` bodies have bottom padding so the last item can scroll clear of the
    controls.
-9. **Players' Player of the Year ties**: places use sports ranking (1, 1, 3). Players sharing
-   a place share one card ("Dan & Veli", "7 Votes each"), and the subtitle says "Joint
+9. **Players' Player of the Year ties**: places use dense ranking (1, 2, 2, 3), so a tie never
+   costs the podium its bronze. Players sharing a place share one card ("Dan & Veli", "7 Votes each"), and the subtitle says "Joint
    Winners" when first place is shared. How votes are counted (one vote per mention, names
    mapped to the rankings) is recorded in Claude's project memory. The 2026 votes file is
    in `data/` (gitignored) and will be regenerated when the form closes.

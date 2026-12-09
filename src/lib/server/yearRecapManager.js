@@ -386,7 +386,7 @@ export class YearRecapManager {
 
     /**
      * Calculate Players' Favourite (manually voted award)
-     * @returns {Promise<YearRecapPlayersFavourite | null>} - The podium (places 1-3, ties shared) and other nominations, or null if no data
+     * @returns {Promise<YearRecapPlayersFavourite | null>} - The podium (gold, silver and bronze, ties shared) and other nominations, or null if no data
      */
     async calculatePlayersFavourite() {
         const leagueId = this.#requireLeagueId();
@@ -421,14 +421,15 @@ export class YearRecapManager {
             // Sort by votes descending (alphabetical among equals, for a stable order)
             playerVotes.sort((a, b) => b.votes - a.votes || a.name.localeCompare(b.name));
 
-            // Sports ranking: equal votes share a place and the next place is skipped
-            // (joint winners on 7 -> 1, 1, then 3)
+            // Dense ranking: equal votes share a place and the next place is not skipped
+            // (8, 8, 6 -> 2, 2, 3), so a tie never costs the podium a medal
+            const distinctVotes = [...new Set(playerVotes.map((player) => player.votes))];
             const ranked = playerVotes.map((player) => ({
                 ...player,
-                place: 1 + playerVotes.filter((other) => other.votes > player.votes).length
+                place: 1 + distinctVotes.indexOf(player.votes)
             }));
 
-            // The podium: everyone placed 1st-3rd, so ties can make it more than three
+            // The podium: every 1st, 2nd and 3rd place, so ties can make it more than three
             const topThree = ranked.filter((player) => player.place <= 3);
 
             // Other nominations (everyone else with votes)

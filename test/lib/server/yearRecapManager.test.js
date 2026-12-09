@@ -333,7 +333,7 @@ describe('YearRecapManager', () => {
     });
 
     describe('calculatePlayersFavourite', () => {
-        it('should share places between tied players and skip the next place', async () => {
+        it('should share places between tied players without skipping the next place', async () => {
             manager.currentYear = 2026;
             fs.readFile.mockResolvedValue(
                 JSON.stringify([
@@ -341,7 +341,8 @@ describe('YearRecapManager', () => {
                     { Lunathi: 6 },
                     { Dan: 7 },
                     { Princelinho: 6 },
-                    { Jay: 4 }
+                    { Jay: 4 },
+                    { Bobinho: 2 }
                 ])
             );
 
@@ -350,10 +351,11 @@ describe('YearRecapManager', () => {
             expect(result.topThree.map((p) => [p.name, p.votes, p.place])).toEqual([
                 ['Dan', 7, 1],
                 ['Veli', 7, 1],
-                ['Lunathi', 6, 3],
-                ['Princelinho', 6, 3]
+                ['Lunathi', 6, 2],
+                ['Princelinho', 6, 2],
+                ['Jay', 4, 3]
             ]);
-            expect(result.otherNominations.map((p) => [p.name, p.place])).toEqual([['Jay', 5]]);
+            expect(result.otherNominations.map((p) => [p.name, p.place])).toEqual([['Bobinho', 4]]);
         });
 
         it('should return null when there is no votes file', async () => {
