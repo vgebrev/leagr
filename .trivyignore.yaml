@@ -67,3 +67,18 @@ vulnerabilities:
       See CVE-2026-31789. Same package, same unreachability argument - and a DTLS
       flaw, which this application does not use at all. Fixed upstream in 3.0.22.
     expired_at: 2027-01-15
+
+  # libc6 2.36-9+deb12u13 in the same distroless base. Added 2026-12-10; fixed in
+  # 2.36-9+deb12u15 (DLA-4975-1) but the pinned digest is still the current
+  # :nonroot build. NOT the libssl3 argument - every binary links libc6. Re-verify
+  # with: docker export $(docker create leagr:ci) | tar -tvf - | awk '$1 ~ /^-..[sS]|^-.....[sS]/'
+  # (must print nothing).
+  - id: CVE-2026-136270
+    statement: >-
+      Not exploitable in this image. The flaw is glibc passing an unsanitised
+      OUTPUT_CHARSET to AT_SECURE (setuid/setgid) programs; exploitation needs
+      both control of the environment and a setuid program to run. The image
+      contains no setuid or setgid files (all 23k checked via docker export), no
+      shell, runs as uid 65532, and its environment is fixed by the Dockerfile
+      and compose. Fixed in 2.36-9+deb12u15; distroless has not rebuilt.
+    expired_at: 2027-01-15
