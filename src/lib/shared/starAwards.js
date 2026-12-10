@@ -29,7 +29,7 @@ function zeroCounts() {
 
 /**
  * How many times the player took each award across the given sessions.
- * @param {PlayerSessionDetail[]} details
+ * @param {Array<Pick<PlayerSessionDetail, 'awards'>>} details
  * @returns {Record<BallerAwardType, number>}
  */
 export function awardTotals(details) {
@@ -44,7 +44,7 @@ export function awardTotals(details) {
  * The player's longest run of consecutive appearances taking each award. A missed
  * session doesn't break a run (same rule as the league and cup win streaks); an
  * appearance without the award does.
- * @param {PlayerSessionDetail[]} details - chronological (oldest first)
+ * @param {Array<Pick<PlayerSessionDetail, 'played' | 'awards'>>} details - chronological (oldest first)
  * @returns {Record<BallerAwardType, number>}
  */
 export function longestAwardStreaks(details) {

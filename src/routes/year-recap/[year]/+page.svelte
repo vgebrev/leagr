@@ -21,6 +21,7 @@
     import IronManAward from './components/IronManAward.svelte';
     import MostImproved from './components/MostImproved.svelte';
     import Bottle from './components/Bottle.svelte';
+    import StarAward from './components/StarAward.svelte';
     import KingOfKings from './components/KingOfKings.svelte';
     import PlayersFavourite from './components/PlayersFavourite.svelte';
     import PlayerOfYear from './components/PlayerOfYear.svelte';
@@ -36,8 +37,7 @@
     /** @type {{ data: import('./$types').PageData }} */
     let { data } = $props();
 
-    /** @type {YearRecapData | null} */
-    let yearRecap = $state(null);
+    let yearRecap = $state(/** @type {YearRecapData | null} */ (null));
     let yearDropdownOpen = $state(false);
     let currentSlide = $state(0);
     /** @type {number | null} */
@@ -47,6 +47,9 @@
     let audioElement = $state(null);
     let isMuted = $state(true); // Muted by default
     let isPaused = $state(false); // Auto-progress is playing by default
+    // Nothing plays until the start screen is tapped: that tap is the user gesture
+    // browsers require before audio may play unmuted
+    let hasStarted = $state(false);
     let isInitialized = $state(false);
     /** @type {{ trigger: (colors?: string[]) => void } | null} */
     let confettiEffect = $state(null);
@@ -65,8 +68,40 @@
     // Generate year options from config
     let yearOptions = $derived(getYearOptions());
 
+    /**
+     * The slides in order. Star award slides only appear for awards someone took that
+     * year (none before action stats were tracked). `confetti` celebrates the slide.
+     * @type {Array<{ id: string, star?: YearRecapStarAward, confetti?: boolean }>}
+     */
+    let slides = $derived(
+        yearRecap
+            ? [
+                  { id: 'overview' },
+                  { id: 'ironMan' },
+                  { id: 'mostImproved' },
+                  { id: 'bottle' },
+                  ...yearRecap.starAwards
+                      .filter((star) => star.top.length > 0)
+                      .map((star) => ({ id: star.type, star })),
+                  { id: 'kingOfKings' },
+                  { id: 'playersFavourite', confetti: true },
+                  { id: 'playerOfYear', confetti: true },
+                  { id: 'underdogs' },
+                  { id: 'invincibles' },
+                  { id: 'teamOfYear', confetti: true },
+                  { id: 'dreamTeam' },
+                  { id: 'trueColours' },
+                  { id: 'funFacts' },
+                  { id: 'thankYou' }
+              ]
+            : []
+    );
+
     // Total number of slides
-    const totalSlides = 14;
+    let totalSlides = $derived(Math.max(slides.length, 1));
+
+    // The slide on screen
+    let slide = $derived(slides[currentSlide]);
 
     /**
      * Update URL with current slide
@@ -96,9 +131,9 @@
         const slideParam = page.url.searchParams.get('slide');
 
         if (slideParam !== null) {
-            const slide = parseInt(slideParam, 10);
-            if (!isNaN(slide) && slide >= 0 && slide < totalSlides) {
-                currentSlide = slide;
+            const slideIndex = parseInt(slideParam, 10);
+            if (!isNaN(slideIndex) && slideIndex >= 0 && slideIndex < totalSlides) {
+                currentSlide = slideIndex;
             }
         }
 
@@ -111,6 +146,8 @@
     async function loadYearRecap() {
         await withLoading(async () => {
             yearRecap = await api.get(`year-recap/${selectedYear}`);
+            // Years differ in slide count (star awards) - stay within this one's
+            currentSlide = Math.min(currentSlide, totalSlides - 1);
         });
     }
 
@@ -174,6 +211,22 @@
             audioElement.muted = true;
             isMuted = true;
         }
+    }
+
+    /**
+     * Start the recap from the start screen. Audio must be started inside this click
+     * handler - it is the user gesture the browser's autoplay policy is waiting for.
+     */
+    function startRecap() {
+        if (audioElement) {
+            audioElement.muted = false;
+            audioElement.play().catch((err) => {
+                console.error('Error playing audio:', err);
+            });
+        }
+        isMuted = false;
+        cumulativeElapsed = 0;
+        hasStarted = true;
     }
 
     /**
@@ -246,20 +299,19 @@
         }
     });
 
-    // Initialize audio when component mounts
+    // A year switch loads a new track - keep playing once the recap has been started
+    // (the start tap's activation still allows it)
     $effect(() => {
-        if (audioElement && yearRecap) {
-            // Start playing muted (browser policy requires user interaction for unmuted)
-            audioElement.muted = true;
+        if (audioElement && yearRecap && hasStarted) {
             audioElement.play().catch((err) => {
-                console.error('Error auto-playing audio:', err);
+                console.error('Error playing audio:', err);
             });
         }
     });
 
     // Auto-slide every 10 seconds (resets on manual navigation, disabled when paused)
     $effect(() => {
-        if (!yearRecap || isPaused) return;
+        if (!yearRecap || !hasStarted || isPaused) return;
 
         // Track currentSlide to reset interval on any slide change
         currentSlide;
@@ -292,10 +344,9 @@
 
     // Trigger confetti on PlayersFavourite, PlayerOfYear and TeamOfYear slides
     $effect(() => {
-        if (!yearRecap || !confettiEffect) return;
+        if (!yearRecap || !hasStarted || !confettiEffect) return;
 
-        // Slide 5 = PlayersFavourite, Slide 6 = PlayerOfYear, Slide 9 = TeamOfYear
-        if (currentSlide === 5 || currentSlide === 6 || currentSlide === 9) {
+        if (slide?.confetti) {
             // Delay confetti to allow slide transition to complete
             setTimeout(() => {
                 confettiEffect?.trigger(['#efb100', '#fff085']);
@@ -348,6 +399,30 @@
         <div class="flex flex-1 items-center justify-center">
             <div class="text-gray-500 dark:text-gray-400">Loading...</div>
         </div>
+    {:else if yearRecap && !hasStarted}
+        <!-- Start screen: the tap starts the music along with the slides -->
+        <button
+            onclick={startRecap}
+            class="glass-weak group relative flex min-h-0 flex-1 flex-col items-center justify-center gap-4 rounded-lg border border-gray-200 dark:border-gray-700"
+            aria-label="Play the {selectedYear} recap">
+            <div
+                class="bg-primary-400/20 dark:bg-primary-600/20 pointer-events-none absolute top-1/4 left-1/2 h-48 w-48 -translate-x-1/2 rounded-full blur-3xl md:h-64 md:w-64">
+            </div>
+            <div class="text-5xl font-bold text-gray-900 md:text-7xl dark:text-white">
+                {selectedYear}
+            </div>
+            <div class="text-lg text-gray-600 md:text-xl dark:text-gray-300">
+                The Year in Review
+            </div>
+            <div
+                class="bg-primary-600 dark:bg-primary-500 mt-4 rounded-full p-5 shadow-lg transition-transform group-hover:scale-110 md:p-6">
+                <PlaySolid class="h-10 w-10 text-white md:h-12 md:w-12" />
+            </div>
+            <div class="flex items-center gap-1.5 text-sm text-gray-500 dark:text-gray-400">
+                <VolumeUpSolid class="h-4 w-4" />
+                Tap to play, sound on
+            </div>
+        </button>
     {:else if yearRecap}
         <!-- Carousel Container with relative positioning for absolute children -->
         <div
@@ -389,33 +464,37 @@
                                 class:paused={isPaused}>
                             </div>
                         </div>
-                        {#if currentSlide === 0}
+                        {#if slide?.star}
+                            <StarAward data={slide.star} />
+                        {:else if slide?.id === 'overview'}
                             <YearOverview data={yearRecap.overview} />
-                        {:else if currentSlide === 1}
+                        {:else if slide?.id === 'ironMan'}
                             <IronManAward data={yearRecap.ironManAward} />
-                        {:else if currentSlide === 2}
-                            <MostImproved data={yearRecap.mostImproved} />
-                        {:else if currentSlide === 3}
+                        {:else if slide?.id === 'mostImproved'}
+                            <MostImproved
+                                data={yearRecap.mostImproved}
+                                year={selectedYear} />
+                        {:else if slide?.id === 'bottle'}
                             <Bottle data={yearRecap.bottle} />
-                        {:else if currentSlide === 4}
+                        {:else if slide?.id === 'kingOfKings'}
                             <KingOfKings data={yearRecap.kingOfKings} />
-                        {:else if currentSlide === 5}
+                        {:else if slide?.id === 'playersFavourite'}
                             <PlayersFavourite data={yearRecap.playersFavourite} />
-                        {:else if currentSlide === 6}
+                        {:else if slide?.id === 'playerOfYear'}
                             <PlayerOfYear data={yearRecap.playerOfYear} />
-                        {:else if currentSlide === 7}
+                        {:else if slide?.id === 'underdogs'}
                             <Underdogs data={yearRecap.underdogs} />
-                        {:else if currentSlide === 8}
+                        {:else if slide?.id === 'invincibles'}
                             <Invincibles data={yearRecap.invincibles} />
-                        {:else if currentSlide === 9}
+                        {:else if slide?.id === 'teamOfYear'}
                             <TeamOfYear data={yearRecap.teamOfYear} />
-                        {:else if currentSlide === 10}
+                        {:else if slide?.id === 'dreamTeam'}
                             <DreamTeam data={yearRecap.dreamTeam} />
-                        {:else if currentSlide === 11}
+                        {:else if slide?.id === 'trueColours'}
                             <TrueColours data={yearRecap.trueColours} />
-                        {:else if currentSlide === 12}
+                        {:else if slide?.id === 'funFacts'}
                             <FunFacts data={yearRecap.funFacts} />
-                        {:else if currentSlide === 13}
+                        {:else if slide?.id === 'thankYou'}
                             <ThankYou />
                         {/if}
                     </div>
@@ -438,15 +517,27 @@
             </button>
 
             <!-- Indicators - positioned relative to carousel container -->
-            <div class="absolute bottom-4 left-1/2 z-10 flex -translate-x-1/2 gap-2">
+            <!-- One line between the pause/mute buttons, centred on them. Each dot's button
+                 grows to share that width (the current slide's takes a double share for its
+                 pill), so the whole strip is tappable; caps keep wide screens from spreading. -->
+            <div
+                class="absolute inset-x-12 bottom-2 z-10 flex flex-nowrap items-center justify-center md:inset-x-16 md:bottom-5">
                 <!-- eslint-disable-next-line no-unused-vars -->
                 {#each Array(totalSlides) as _, index (index)}
                     <button
                         onclick={() => goToSlide(index)}
-                        class="h-2 w-2 rounded-full transition-all {currentSlide === index
-                            ? 'bg-primary-600 hover:bg-primary-700 dark:bg-primary-500 dark:hover:bg-primary-600 w-6'
-                            : 'bg-gray-400/80 hover:bg-gray-500 dark:bg-gray-500/80 dark:hover:bg-gray-400'} backdrop-blur-sm"
-                        aria-label="Go to slide {index + 1}"></button>
+                        class="group flex min-w-0 justify-center py-3 md:py-2 {currentSlide ===
+                        index
+                            ? 'max-w-12 flex-[2]'
+                            : 'max-w-6 flex-1'}"
+                        aria-label="Go to slide {index + 1}">
+                        <span
+                            class="block h-2 shrink-0 rounded-full backdrop-blur-sm transition-all md:h-2.5 {currentSlide ===
+                            index
+                                ? 'bg-primary-600 group-hover:bg-primary-700 dark:bg-primary-500 dark:group-hover:bg-primary-600 w-5 md:w-7'
+                                : 'w-2 bg-gray-400/80 group-hover:bg-gray-500 md:w-2.5 dark:bg-gray-500/80 dark:group-hover:bg-gray-400'}">
+                        </span>
+                    </button>
                 {/each}
             </div>
 

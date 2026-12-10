@@ -2,6 +2,9 @@ import fs from 'fs/promises';
 import { getLeagueDataPath } from './league.js';
 import { createRankingsManager } from './rankings.js';
 import { createAvatarManager } from './avatarManager.js';
+import { BALLER_CATEGORIES, ballerAwards, deriveBallerTops } from './momentum.js';
+import { awardTotals, longestAwardStreaks } from '#lib/shared/starAwards.js';
+import { isRegularPlayer, regularsReferenceDate } from '#lib/shared/regularPlayers.js';
 
 /**
  * @typedef {Object} YearRecapSession
@@ -30,6 +33,15 @@ import { createAvatarManager } from './avatarManager.js';
  */
 
 /** @typedef {Record<string, { avatar?: string | null }>} AvatarMap */
+
+/** Star award slides, in the order the recap shows them. */
+const STAR_AWARD_SLIDE_ORDER = /** @type {BallerAwardType[]} */ ([
+    'goldenGlove',
+    'playmaker',
+    'brickWall',
+    'goldenBoot',
+    'mvp'
+]);
 
 /**
  * Year Recap Manager - Handles aggregation and calculation of yearly statistics
@@ -123,20 +135,24 @@ export class YearRecapManager {
             throw new Error('No data available for this year');
         }
 
+        // Previous year's final ranks are Most Improved's baseline (empty when that year has no data)
+        const previousRankings = await rankingsManager.loadEnhancedRankings(year - 1);
+
         // Load all session files for the year
         const sessions = await this.loadYearSessions(year);
 
         // Calculate aggregated statistics
-        return await this.calculateYearStats(rankingsData, sessions);
+        return await this.calculateYearStats(rankingsData, sessions, previousRankings?.players);
     }
 
     /**
      * Calculate comprehensive year statistics
      * @param {RankingsData} rankingsData - Current year rankings data
      * @param {YearRecapSession[]} sessions - All session data for the year
+     * @param {Record<string, PlayerRankingData>} [previousPlayers] - Previous year's ranked players
      * @returns {Promise<YearRecapData>} - Comprehensive year statistics
      */
-    async calculateYearStats(rankingsData, sessions) {
+    async calculateYearStats(rankingsData, sessions, previousPlayers = {}) {
         /** @type {Record<string, any>} */
         const players = rankingsData.players || {};
         /** @type {string[]} */
@@ -147,7 +163,7 @@ export class YearRecapManager {
 
         // Individual Awards
         const ironManAward = await this.calculateIronManAward(players);
-        const mostImproved = await this.calculateMostImproved(players);
+        const mostImproved = await this.calculateMostImproved(players, previousPlayers);
         const kingOfKings = await this.calculateKingOfKings(players);
         const playersFavourite = await this.calculatePlayersFavourite();
         const playerOfYear = await this.calculatePlayerOfYear(players);
@@ -160,6 +176,7 @@ export class YearRecapManager {
 
         // Other Awards
         const bottle = await this.calculateBottle();
+        const starAwards = await this.calculateStarAwards(players);
 
         // Fun Facts
         const funFacts = this.calculateFunFacts(sessions);
@@ -177,6 +194,7 @@ export class YearRecapManager {
             underdogs: teamStats.worstTeam,
             trueColours,
             bottle,
+            starAwards,
             funFacts
         };
     }
@@ -204,6 +222,9 @@ export class YearRecapManager {
                     }, 0) || 0)
                 );
             }, 0),
+            totalSaves: sumOf(players, 'saveActions'),
+            totalAttackActions: sumOf(players, 'offActions'),
+            totalDefenseActions: sumOf(players, 'defActions'),
             firstSession: sessionDates[0],
             lastSession: sessionDates[sessionDates.length - 1]
         };
@@ -246,11 +267,15 @@ export class YearRecapManager {
     }
 
     /**
-     * Calculate Most Improved (lowest rank to current rank, full confidence players only)
+     * Calculate Most Improved (full confidence players only). The baseline is the player's
+     * final rank the previous year when that year has rankings - players new this year are
+     * then not eligible - and otherwise their lowest rank this year.
      * @param {Record<string, any>} players - Current year player data
+     * @param {Record<string, PlayerRankingData>} [previousPlayers] - Previous year's ranked players
      * @returns {Promise<YearRecapMostImprovedEntry[]>} - Top 3 most improved players
      */
-    async calculateMostImproved(players) {
+    async calculateMostImproved(players, previousPlayers = {}) {
+        const hasPreviousYear = Object.keys(previousPlayers).length > 0;
         const leagueId = this.#requireLeagueId();
         // Load avatar data
         const avatarManager = createAvatarManager().setLeague(leagueId);
@@ -292,8 +317,15 @@ export class YearRecapManager {
                 // Current rank is the final rank
                 const currentRank = p.rank ?? startingRank;
 
-                // Calculate improvement: lowest rank - current rank
-                const rankImprovement = lowestRank - currentRank;
+                const previousYearRank = hasPreviousYear
+                    ? (previousPlayers[name]?.rank ?? null)
+                    : null;
+                if (hasPreviousYear && previousYearRank == null) {
+                    return null;
+                }
+
+                // Improvement against the baseline: last year's final rank, else this year's low
+                const rankImprovement = (previousYearRank ?? lowestRank) - currentRank;
 
                 // Generate proper avatar URL if player has an avatar
                 const playerAvatar = avatars[name];
@@ -307,6 +339,7 @@ export class YearRecapManager {
                     startingRank,
                     lowestRank,
                     currentRank,
+                    previousYearRank,
                     rankImprovement,
                     rankingPoints: p.rankingPoints ?? 0,
                     avatarUrl
@@ -353,7 +386,7 @@ export class YearRecapManager {
 
     /**
      * Calculate Players' Favourite (manually voted award)
-     * @returns {Promise<YearRecapPlayersFavourite | null>} - Top 3 players and other nominations, or null if no data
+     * @returns {Promise<YearRecapPlayersFavourite | null>} - The podium (gold, silver and bronze, ties shared) and other nominations, or null if no data
      */
     async calculatePlayersFavourite() {
         const leagueId = this.#requireLeagueId();
@@ -371,6 +404,7 @@ export class YearRecapManager {
             const votesData = JSON.parse(fileContent);
 
             // Convert the format [{ "player name": vote count }, ...] to a flat array
+            /** @type {Array<YearRecapPlayerAvatar & { votes: number }>} */
             const playerVotes = [];
             for (const voteObj of votesData) {
                 for (const [playerName, voteCount] of Object.entries(voteObj)) {
@@ -384,14 +418,22 @@ export class YearRecapManager {
                 }
             }
 
-            // Sort by votes descending
-            playerVotes.sort((a, b) => b.votes - a.votes);
+            // Sort by votes descending (alphabetical among equals, for a stable order)
+            playerVotes.sort((a, b) => b.votes - a.votes || a.name.localeCompare(b.name));
 
-            // Top 3
-            const topThree = playerVotes.slice(0, 3);
+            // Dense ranking: equal votes share a place and the next place is not skipped
+            // (8, 8, 6 -> 2, 2, 3), so a tie never costs the podium a medal
+            const distinctVotes = [...new Set(playerVotes.map((player) => player.votes))];
+            const ranked = playerVotes.map((player) => ({
+                ...player,
+                place: 1 + distinctVotes.indexOf(player.votes)
+            }));
+
+            // The podium: every 1st, 2nd and 3rd place, so ties can make it more than three
+            const topThree = ranked.filter((player) => player.place <= 3);
 
             // Other nominations (everyone else with votes)
-            const otherNominations = playerVotes.slice(3);
+            const otherNominations = ranked.filter((player) => player.place > 3);
 
             return {
                 topThree,
@@ -433,7 +475,7 @@ export class YearRecapManager {
     }
 
     /**
-     * Calculate Team of the Year (top 6 by ranking points)
+     * Calculate Team of the Year (top 6 regular players by ranking points)
      * @param {Record<string, any>} players - Player data
      * @returns {Promise<YearRecapTeamOfYearEntry[]>} - Top 6 players
      */
@@ -442,7 +484,7 @@ export class YearRecapManager {
         const avatarManager = createAvatarManager().setLeague(leagueId);
         const avatars = /** @type {AvatarMap} */ (await avatarManager.loadAvatars());
 
-        return Object.entries(players)
+        return Object.entries(this.#regularsOnly(players))
             .map(([name, p]) => {
                 const avatarUrl = avatars[name]?.avatar
                     ? `/api/rankings/${encodeURIComponent(name)}/avatar`
@@ -460,7 +502,7 @@ export class YearRecapManager {
     }
 
     /**
-     * Calculate Dream Team (top 6 by ELO rating)
+     * Calculate Dream Team (top 6 regular players by ELO rating)
      * @param {Record<string, any>} players - Player data
      * @returns {Promise<YearRecapDreamTeamEntry[]>} - Top 6 players by ELO
      */
@@ -470,7 +512,7 @@ export class YearRecapManager {
         const avatars = /** @type {AvatarMap} */ (await avatarManager.loadAvatars());
 
         return (
-            Object.entries(players)
+            Object.entries(this.#regularsOnly(players))
                 // eslint-disable-next-line no-unused-vars
                 .filter(([_, p]) => p.elo && p.elo.rating)
                 .map(([name, p]) => {
@@ -509,9 +551,10 @@ export class YearRecapManager {
             if (!teams || !games?.rounds) continue;
 
             const teamNames = Object.keys(teams);
-            /** @type {Array<Match & { homeScore: number, awayScore: number }>} */
+            /** @typedef {{ home: string, away: string, homeScore: number, awayScore: number, homePenalties?: number | null, awayPenalties?: number | null }} ScoredMatch */
+            /** @type {ScoredMatch[]} */
             const leagueMatches = [];
-            /** @type {Array<Match & { homeScore: number, awayScore: number }>} */
+            /** @type {ScoredMatch[]} */
             const cupMatches = [];
 
             // Extract league match results for this session
@@ -547,7 +590,9 @@ export class YearRecapManager {
                             home: game.home,
                             away: game.away,
                             homeScore: game.homeScore,
-                            awayScore: game.awayScore
+                            awayScore: game.awayScore,
+                            homePenalties: game.homePenalties,
+                            awayPenalties: game.awayPenalties
                         });
                     }
                 }
@@ -555,11 +600,21 @@ export class YearRecapManager {
 
             // Helper function to calculate stats for a set of matches
             /**
-             * @param {Array<Match & { homeScore: number, awayScore: number }>} matches
+             * @param {ScoredMatch[]} matches
              * @param {string} teamName
              * @returns {YearRecapTeamRecord}
              */
             const calculateMatchStats = (matches, teamName) => {
+                /** @param {number} own @param {number} other @param {number|null|undefined} ownPens @param {number|null|undefined} otherPens */
+                const result = (own, other, ownPens, otherPens) => {
+                    if (own !== other) return own > other ? 'win' : 'loss';
+                    // A cup tie decided on penalties is a win/loss, not a draw
+                    if (ownPens != null && otherPens != null && ownPens !== otherPens) {
+                        return ownPens > otherPens ? 'win' : 'loss';
+                    }
+                    return 'draw';
+                };
+
                 let wins = 0;
                 let draws = 0;
                 let losses = 0;
@@ -567,19 +622,18 @@ export class YearRecapManager {
                 let goalsAgainst = 0;
 
                 for (const match of matches) {
-                    if (match.home === teamName) {
-                        goalsFor += match.homeScore;
-                        goalsAgainst += match.awayScore;
-                        if (match.homeScore > match.awayScore) wins++;
-                        else if (match.homeScore < match.awayScore) losses++;
-                        else draws++;
-                    } else if (match.away === teamName) {
-                        goalsFor += match.awayScore;
-                        goalsAgainst += match.homeScore;
-                        if (match.awayScore > match.homeScore) wins++;
-                        else if (match.awayScore < match.homeScore) losses++;
-                        else draws++;
-                    }
+                    const isHome = match.home === teamName;
+                    if (!isHome && match.away !== teamName) continue;
+                    const own = isHome ? match.homeScore : match.awayScore;
+                    const other = isHome ? match.awayScore : match.homeScore;
+                    goalsFor += own;
+                    goalsAgainst += other;
+                    const outcome = isHome
+                        ? result(own, other, match.homePenalties, match.awayPenalties)
+                        : result(own, other, match.awayPenalties, match.homePenalties);
+                    if (outcome === 'win') wins++;
+                    else if (outcome === 'loss') losses++;
+                    else draws++;
                 }
 
                 return { wins, draws, losses, goalsFor, goalsAgainst };
@@ -625,7 +679,8 @@ export class YearRecapManager {
                         points,
                         totalAvailablePoints,
                         pointsPercentage,
-                        players: teams[teamName] || [],
+                        // Unfilled slots are null - only real players get a card
+                        players: (teams[teamName] || []).filter(Boolean),
                         leagueStats,
                         cupStats
                     });
@@ -1059,6 +1114,82 @@ export class YearRecapManager {
     }
 
     /**
+     * Calculate the Stars of the Day categories over the year: per award, the top 3 by the
+     * underlying stat summed over the year (tiebreak: times awarded), each with how often
+     * they took the award and their longest run of consecutive appearances taking it.
+     * Untracked categories come back with no entries.
+     * @param {Record<string, any>} players - Player data
+     * @returns {Promise<YearRecapStarAward[]>} - In STAR_AWARD_SLIDE_ORDER
+     */
+    async calculateStarAwards(players) {
+        const leagueId = this.#requireLeagueId();
+        const avatarManager = createAvatarManager().setLeague(leagueId);
+        const avatars = /** @type {AvatarMap} */ (await avatarManager.loadAvatars());
+        /** @param {string} name */
+        const avatarUrlOf = (name) =>
+            avatars[name]?.avatar ? `/api/rankings/${encodeURIComponent(name)}/avatar` : null;
+
+        const tops = deriveBallerTops(players);
+        const perPlayer = Object.entries(players).map(([name, p]) => {
+            /** @type {Array<[string, RankingHistoryEntry]>} */
+            const history = Object.entries(p.history ?? {}).sort(([a], [b]) => a.localeCompare(b));
+            const details = history.map(([date, entry]) => ({
+                played: entry.points != null,
+                awards: entry.points != null ? ballerAwards(entry.stats, tops.get(date)) : []
+            }));
+            /** @type {Record<string, number>} */
+            const statTotals = {};
+            for (const category of BALLER_CATEGORIES) {
+                statTotals[category.type] = history.reduce(
+                    (sum, [, entry]) => sum + (category.valueOf(entry.stats) ?? 0),
+                    0
+                );
+            }
+            return {
+                name,
+                awards: awardTotals(details),
+                streaks: longestAwardStreaks(details),
+                statTotals
+            };
+        });
+
+        return STAR_AWARD_SLIDE_ORDER.map((type) => ({
+            type,
+            top: perPlayer
+                .filter((p) => p.statTotals[type] > 0)
+                .sort(
+                    (a, b) =>
+                        b.statTotals[type] - a.statTotals[type] ||
+                        b.awards[type] - a.awards[type] ||
+                        a.name.localeCompare(b.name)
+                )
+                .slice(0, 3)
+                .map((p) => ({
+                    name: p.name,
+                    total: p.statTotals[type],
+                    awards: p.awards[type],
+                    longestStreak: p.streaks[type],
+                    avatarUrl: avatarUrlOf(p.name)
+                }))
+        }));
+    }
+
+    /**
+     * The year's regular players (Rankings page rule), judged at the year's reference date.
+     * @template {{ lastAppearance?: string | null, appearances?: number }} P
+     * @param {Record<string, P>} players
+     * @returns {Record<string, P>}
+     */
+    #regularsOnly(players) {
+        const referenceDate = regularsReferenceDate(this.currentYear ?? new Date().getFullYear());
+        return Object.fromEntries(
+            Object.entries(players).filter(([, p]) =>
+                isRegularPlayer(p.lastAppearance, p.appearances, referenceDate)
+            )
+        );
+    }
+
+    /**
      * Calculate fun facts from session data
      * @param {YearRecapSession[]} sessions - All session data
      * @returns {YearRecapFunFacts} - Fun facts
@@ -1141,6 +1272,16 @@ export class YearRecapManager {
             fewestGoalsSession
         };
     }
+}
+
+/**
+ * Sum one numeric field across all players (missing/null count as 0).
+ * @param {Record<string, any>} players
+ * @param {'saveActions' | 'offActions' | 'defActions'} field
+ * @returns {number}
+ */
+function sumOf(players, field) {
+    return Object.values(players).reduce((sum, p) => sum + (p[field] || 0), 0);
 }
 
 /**

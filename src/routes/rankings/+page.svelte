@@ -15,6 +15,7 @@
     import RankingActions from './components/RankingActions.svelte';
     import { MAX_YEAR, getYearOptions } from '#lib/shared/yearConfig.js';
     import { SvelteURLSearchParams } from 'svelte/reactivity';
+    import { isRegularPlayer, regularsReferenceDate } from '#lib/shared/regularPlayers.js';
 
     let rankings = $state(
         /** @type {Partial<RankingsData>} */ ({ players: {}, rankingMetadata: {} })
@@ -45,31 +46,6 @@
     });
 
     /**
-     * Check if a player is active (has appeared within last 2 months and has 2+ appearances)
-     * For historical years, uses end of that year as the reference point.
-     * @param {string|null} lastAppearance - Last appearance date (YYYY-MM-DD)
-     * @param {number} appearances - Total number of appearances
-     * @param {number} year - The selected rankings year
-     * @returns {boolean}
-     */
-    function isPlayerActive(lastAppearance, appearances, year) {
-        if (!lastAppearance || appearances < 2) return false;
-
-        const now = new Date();
-        const currentYear = now.getFullYear();
-        // For historical years use Dec 31 of that year; for current year use today
-        const referenceDate = year < currentYear ? new Date(year, 11, 31) : now;
-        const twoMonthsAgo = new Date(
-            referenceDate.getFullYear(),
-            referenceDate.getMonth() - 2,
-            referenceDate.getDate()
-        );
-        const lastAppearanceDate = new Date(lastAppearance);
-
-        return lastAppearanceDate >= twoMonthsAgo;
-    }
-
-    /**
      * Recalculate rank movement for filtered players
      * @param {Array<[string, PlayerRankingData]>} players - Filtered and sorted [name, data] entries
      * @returns {Array<[string, PlayerRankingData & {adjustedRank: number}]>} - Entries with a view-relative rank
@@ -98,7 +74,11 @@
                 // Apply active player filter if enabled (exclude inactive and provisional players)
                 return (
                     !showActiveOnly ||
-                    isPlayerActive(data.lastAppearance, data.appearances, selectedYear)
+                    isRegularPlayer(
+                        data.lastAppearance,
+                        data.appearances,
+                        regularsReferenceDate(selectedYear)
+                    )
                 );
             })
             .sort((a, b) => {
