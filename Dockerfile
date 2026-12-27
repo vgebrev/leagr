@@ -10,7 +10,10 @@ WORKDIR /app
 
 COPY package.json package-lock.json ./
 
-RUN npm ci
+# npm silently skips an optional dependency whose download fails, and sharp's native
+# binaries are optional. Load sharp in the same step, so that a partial install fails here
+# instead of being cached (or, in the prod-deps stage, shipped).
+RUN npm ci && node -e "require('sharp')"
 
 COPY . .
 
@@ -33,7 +36,7 @@ COPY package.json package-lock.json ./
 # only dependency with one and it is darwin-only), so refusing to run them
 # closes the postinstall supply-chain vector. Do NOT add this to the builder
 # stage above - the build depends on `prepare` running `svelte-kit sync`.
-RUN npm ci --omit=dev --ignore-scripts
+RUN npm ci --omit=dev --ignore-scripts && node -e "require('sharp')"
 
 # --- Stage 3: Final minimal image (distroless, nonroot) ---
 # The :nonroot variant runs as uid/gid 65532 instead of root. Baking it into the
