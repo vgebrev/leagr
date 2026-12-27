@@ -52,8 +52,9 @@
     dateFormat={{ weekday: 'long', year: 'numeric', month: 'long', day: 'numeric' }}
     onselect={dateChanged}></Datepicker>
 {#if !isSelectedCompetitionDay}
-    <Alert class="glass flex items-center border"
-        ><ExclamationCircleSolid /><span
-            >Selected date is not a {competitionDaysText}. Are you sure you've got the right date?</span
-        ></Alert>
+    <Alert class="glass flex items-center border">
+        <ExclamationCircleSolid /><span>
+            Selected date is not a {competitionDaysText}. Are you sure you've got the right date?
+        </span>
+    </Alert>
 {/if}

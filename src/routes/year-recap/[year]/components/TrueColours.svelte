@@ -22,7 +22,9 @@
     <div class="mt-4 space-y-2">
         {#if data && data.length > 0}
             {#each data as colorData, index (index)}
-                {@const colorStyle = teamStylesMap[colorData.color] || teamStylesMap.default}
+                {const colorStyle = $derived(
+                    teamStylesMap[colorData.color] || teamStylesMap.default
+                )}
                 <AnimatedIn
                     delay={initialDelay + index * itemStagger}
                     type="scale"

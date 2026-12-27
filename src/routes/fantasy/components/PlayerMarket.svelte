@@ -49,8 +49,9 @@
         class="w-full table-auto sm:table-fixed dark:text-gray-300"
         shadow>
         <TableHead class="dark:text-gray-300">
-            <TableHeadCell class="w-13 px-2.5 py-1.5"
-                ><span class="sr-only">Avatar</span></TableHeadCell>
+            <TableHeadCell class="w-13 px-2.5 py-1.5">
+                <span class="sr-only">Avatar</span>
+            </TableHeadCell>
             <TableHeadCell
                 class="w-full max-w-0 overflow-hidden px-0 py-1.5 font-bold text-ellipsis text-gray-900 dark:text-white">
                 Player
@@ -61,8 +62,8 @@
         </TableHead>
         <TableBody>
             {#each market as entry (entry.playerName)}
-                {@const disabled = isDisabled(entry)}
-                {@const isPicked = picked.has(entry.playerName)}
+                {const disabled = $derived(isDisabled(entry))}
+                {const isPicked = $derived(picked.has(entry.playerName))}
                 <TableBodyRow
                     class="{isPicked ? 'bg-secondary-50 dark:bg-secondary-900/30' : ''} {disabled &&
                     !isPicked
@@ -82,8 +83,10 @@
                     </TableBodyCell>
                     <TableBodyCell class="w-full max-w-0 px-0 py-1.5">
                         <span
-                            class="block min-w-0 overflow-hidden text-ellipsis whitespace-nowrap text-gray-900 dark:text-white"
-                            class:italic={entry.provisional}>
+                            class={[
+                                'block min-w-0 overflow-hidden text-ellipsis whitespace-nowrap text-gray-900 dark:text-white',
+                                { italic: entry.provisional }
+                            ]}>
                             {entry.provisional ? '~' : ''}{entry.playerName}
                         </span>
                         {#if entry.withdrawn}

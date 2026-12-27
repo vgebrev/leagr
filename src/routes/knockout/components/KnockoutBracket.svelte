@@ -143,17 +143,19 @@
 {#if bracket && bracket.teams.length > 0}
     <div class="w-full space-y-2">
         {#each getRounds() as round, i (i)}
-            {@const matches = getMatchesForRound(round)}
+            {const matches = $derived(getMatchesForRound(round))}
             {#if matches.length > 0}
                 <div>
                     <div
-                        class="grid gap-2"
-                        class:grid-cols-1={round === 'final'}
-                        class:grid-cols-2={round !== 'final'}
-                        class:place-items-center={round === 'final'}>
-                        <div
-                            class="w-full max-w-sm"
-                            class:col-span-2={round !== 'final'}>
+                        class={[
+                            'grid gap-2',
+                            {
+                                'grid-cols-1': round === 'final',
+                                'grid-cols-2': round !== 'final',
+                                'place-items-center': round === 'final'
+                            }
+                        ]}>
+                        <div class={['w-full max-w-sm', { 'col-span-2': round !== 'final' }]}>
                             <h4 class="text-md font-medium">{formatRoundName(round)}</h4>
                         </div>
                         {#each matches as match (match.round + '-' + match.match)}
@@ -243,12 +245,14 @@
                                         <div class="flex w-full overflow-hidden">
                                             {#if match.home === 'BYE'}
                                                 <span
-                                                    class="w-full text-center text-sm text-gray-400 italic"
-                                                    >BYE</span>
+                                                    class="w-full text-center text-sm text-gray-400 italic">
+                                                    BYE
+                                                </span>
                                             {:else if !match.home}
                                                 <span
-                                                    class="w-full text-center text-sm text-gray-400 italic"
-                                                    >TBD</span>
+                                                    class="w-full text-center text-sm text-gray-400 italic">
+                                                    TBD
+                                                </span>
                                             {:else}
                                                 <TeamBadge
                                                     teamName={match.home ?? ''}
@@ -267,12 +271,14 @@
                                         <div class="flex w-full overflow-hidden">
                                             {#if match.away === 'BYE'}
                                                 <span
-                                                    class="w-full text-center text-sm text-gray-400 italic"
-                                                    >BYE</span>
+                                                    class="w-full text-center text-sm text-gray-400 italic">
+                                                    BYE
+                                                </span>
                                             {:else if !match.away}
                                                 <span
-                                                    class="w-full text-center text-sm text-gray-400 italic"
-                                                    >TBD</span>
+                                                    class="w-full text-center text-sm text-gray-400 italic">
+                                                    TBD
+                                                </span>
                                             {:else}
                                                 <TeamBadge
                                                     teamName={match.away ?? ''}

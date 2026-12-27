@@ -39,8 +39,9 @@
                 <div
                     class="mb-1 flex items-center gap-2"
                     id={attId}>
-                    <span class="w-14 shrink-0 tracking-wide text-gray-500 dark:text-gray-300"
-                        >Attack</span>
+                    <span class="w-14 shrink-0 tracking-wide text-gray-500 dark:text-gray-300">
+                        Attack
+                    </span>
                     <div
                         class="relative h-3 w-full overflow-hidden rounded-full bg-gray-200/70 shadow-sm shadow-gray-800 dark:bg-gray-700 dark:shadow-gray-950">
                         <div
@@ -68,8 +69,9 @@
                 <div
                     class="flex items-center gap-2"
                     id={defId}>
-                    <span class="w-14 shrink-0 tracking-wide text-gray-500 dark:text-gray-300"
-                        >Defence</span>
+                    <span class="w-14 shrink-0 tracking-wide text-gray-500 dark:text-gray-300">
+                        Defence
+                    </span>
                     <div
                         class="relative h-3 w-full overflow-hidden rounded-full bg-gray-200/70 shadow-sm shadow-gray-800 dark:bg-gray-700 dark:shadow-gray-950">
                         <div

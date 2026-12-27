@@ -48,63 +48,76 @@
 </script>
 
 <Listgroup class="glass w-full dark:text-gray-300">
-    <ListgroupItem class="bg-gray-300/90 backdrop-blur-lg dark:bg-gray-700/90"
-        >How It Works</ListgroupItem>
+    <ListgroupItem class="bg-gray-300/90 backdrop-blur-lg dark:bg-gray-700/90">
+        How It Works
+    </ListgroupItem>
     <ListgroupItem><span>{datePickText}</span></ListgroupItem>
-    <ListgroupItem
-        ><span>
+    <ListgroupItem>
+        <span>
             2. Add your name and any +1s to the <Button
                 color="alternative"
                 class="align-middle"
                 href="/players?date={data.date}"
-                size="xs"><UserSolid class="me-2 h-4 w-4"></UserSolid>Players</Button> list.
+                size="xs">
+                <UserSolid class="me-2 h-4 w-4"></UserSolid>Players
+            </Button> list.
         </span>
     </ListgroupItem>
-    <ListgroupItem
-        ><span
-            >3. Make random <Button
+    <ListgroupItem>
+        <span>
+            3. Make random <Button
                 color="alternative"
                 class="align-middle"
                 href="/teams?date={data.date}"
-                size="xs"><UsersGroupSolid class="me-2 h-4 w-4"></UsersGroupSolid>Teams</Button>
-            before play.</span>
+                size="xs">
+                <UsersGroupSolid class="me-2 h-4 w-4"></UsersGroupSolid>Teams
+            </Button>
+            before play.
+        </span>
     </ListgroupItem>
     <ListgroupItem>
-        <span
-            >4. Schedule <Button
+        <span>
+            4. Schedule <Button
                 color="alternative"
                 class="align-middle"
                 href="/games?date={data.date}"
-                size="xs"
-                ><CalendarMonthSolid class="me-2 h-4 w-4"></CalendarMonthSolid>Games</Button>
-            and track scores on the day.</span>
+                size="xs">
+                <CalendarMonthSolid class="me-2 h-4 w-4"></CalendarMonthSolid>Games
+            </Button>
+            and track scores on the day.
+        </span>
     </ListgroupItem>
-    <ListgroupItem
-        ><span
-            >5. Check out the standings <Button
+    <ListgroupItem>
+        <span>
+            5. Check out the standings <Button
                 color="alternative"
                 class="align-middle"
                 href="/table?date={data.date}"
-                size="xs"
-                ><RectangleListSolid class="me-2 h-4 w-4"></RectangleListSolid>Table</Button> after the
-            games.</span>
+                size="xs">
+                <RectangleListSolid class="me-2 h-4 w-4"></RectangleListSolid>Table
+            </Button> after the games.
+        </span>
     </ListgroupItem>
-    <ListgroupItem
-        ><span
-            >6. Go for glory in the single-elimination knockout <Button
+    <ListgroupItem>
+        <span>
+            6. Go for glory in the single-elimination knockout <Button
                 color="alternative"
                 class="align-middle"
                 href="/knockout?date={data.date}"
-                size="xs"><TrophyIcon class="me-2 h-3 w-3"></TrophyIcon>Cup</Button> seeded by the final
-            league standings.</span>
+                size="xs">
+                <TrophyIcon class="me-2 h-3 w-3"></TrophyIcon>Cup
+            </Button> seeded by the final league standings.
+        </span>
     </ListgroupItem>
-    <ListgroupItem
-        ><span
-            >7. After the day is done, update the <Button
+    <ListgroupItem>
+        <span>
+            7. After the day is done, update the <Button
                 color="alternative"
                 class="align-middle"
                 href="/rankings?date={data.date}"
-                size="xs"><AwardSolid class="me-2 h-4 w-4"></AwardSolid>Rankings</Button> and use them
-            to seed teams for balance (as well as bragging rights).</span>
+                size="xs">
+                <AwardSolid class="me-2 h-4 w-4"></AwardSolid>Rankings
+            </Button> and use them to seed teams for balance (as well as bragging rights).
+        </span>
     </ListgroupItem>
 </Listgroup>

@@ -26,15 +26,15 @@
 </script>
 
 {#if progression && progression.length > 1}
-    {@const maxRank = Math.max(...progression.map((p) => p.totalPlayers))}
-    {@const chartHeight = 200}
-    {@const segmentWidth = 60}
-    {@const appearanceCount = progression.length}
-    {@const naturalWidth = appearanceCount * segmentWidth}
-    {@const minChartWidth = appearanceCount <= 5 ? naturalWidth : 400}
-    {@const chartWidth = Math.max(minChartWidth, naturalWidth)}
+    {const maxRank = $derived(Math.max(...progression.map((p) => p.totalPlayers)))}
+    {const chartHeight = 200}
+    {const segmentWidth = 60}
+    {const appearanceCount = $derived(progression.length)}
+    {const naturalWidth = $derived(appearanceCount * segmentWidth)}
+    {const minChartWidth = $derived(appearanceCount <= 5 ? naturalWidth : 400)}
+    {const chartWidth = $derived(Math.max(minChartWidth, naturalWidth))}
     <!-- bottom: room for a last-ranked node's trophy and Stars of the Day rows above the dates -->
-    {@const padding = { top: 20, right: 30, bottom: 54, left: 30 }}
+    {const padding = { top: 20, right: 30, bottom: 54, left: 30 }}
     <div class="mb-2">
         <div class="mb-2 flex items-center justify-between">
             <h2 class="text-lg font-semibold">Rank Progression</h2>
@@ -51,9 +51,11 @@
                     class={appearanceCount <= 5 ? 'w-full' : 'min-w-full'}>
                     <!-- Y-axis grid lines and labels -->
                     {#each [1, ...Array.from({ length: Math.floor(maxRank / 5) }, (_, i) => (i + 1) * 5).filter((rank) => rank <= maxRank)] as rank, i (i)}
-                        {@const y = padding.top + ((rank - 1) / (maxRank - 1)) * chartHeight}
-                        {@const isMultipleOf10 = rank === 1 || rank % 10 === 0}
-                        {@const isMultipleOf5 = rank % 5 === 0 && !isMultipleOf10}
+                        {const y = $derived(
+                            padding.top + ((rank - 1) / (maxRank - 1)) * chartHeight
+                        )}
+                        {const isMultipleOf10 = $derived(rank === 1 || rank % 10 === 0)}
+                        {const isMultipleOf5 = $derived(rank % 5 === 0 && !isMultipleOf10)}
 
                         <!-- Show labels only for 1, 10, 20, etc. -->
                         {#if isMultipleOf10}
@@ -91,14 +93,18 @@
                     <g transform="translate({padding.left}, {padding.top})">
                         <!-- Rank progression lines (individual segments) -->
                         {#each progression.slice(0, -1) as point, index (point.date)}
-                            {@const nextPoint = progression[index + 1]}
-                            {@const x1 = (index / (progression.length - 1)) * chartWidth}
-                            {@const y1 = ((point.rank - 1) / (maxRank - 1)) * chartHeight}
-                            {@const x2 = ((index + 1) / (progression.length - 1)) * chartWidth}
-                            {@const y2 = ((nextPoint.rank - 1) / (maxRank - 1)) * chartHeight}
-                            {@const currentPlayed = point.played !== false}
-                            {@const nextPlayed = nextPoint.played !== false}
-                            {@const segmentIsGray = !currentPlayed || !nextPlayed}
+                            {const nextPoint = $derived(progression[index + 1])}
+                            {const x1 = $derived((index / (progression.length - 1)) * chartWidth)}
+                            {const y1 = $derived(((point.rank - 1) / (maxRank - 1)) * chartHeight)}
+                            {const x2 = $derived(
+                                ((index + 1) / (progression.length - 1)) * chartWidth
+                            )}
+                            {const y2 = $derived(
+                                ((nextPoint.rank - 1) / (maxRank - 1)) * chartHeight
+                            )}
+                            {const currentPlayed = $derived(point.played !== false)}
+                            {const nextPlayed = $derived(nextPoint.played !== false)}
+                            {const segmentIsGray = $derived(!currentPlayed || !nextPlayed)}
                             <line
                                 {x1}
                                 {y1}
@@ -112,8 +118,8 @@
 
                         <!-- Data points -->
                         {#each progression as point, index (point.date)}
-                            {@const x = (index / (progression.length - 1)) * chartWidth}
-                            {@const y = ((point.rank - 1) / (maxRank - 1)) * chartHeight}
+                            {const x = $derived((index / (progression.length - 1)) * chartWidth)}
+                            {const y = $derived(((point.rank - 1) / (maxRank - 1)) * chartHeight)}
                             <RankProgressionChartNode
                                 {point}
                                 {x}
@@ -123,7 +129,9 @@
 
                     <!-- X-axis labels (dates) -->
                     {#each progression as point, index (point.date)}
-                        {@const x = padding.left + (index / (progression.length - 1)) * chartWidth}
+                        {const x = $derived(
+                            padding.left + (index / (progression.length - 1)) * chartWidth
+                        )}
                         <text
                             {x}
                             y={chartHeight + padding.top + 34}

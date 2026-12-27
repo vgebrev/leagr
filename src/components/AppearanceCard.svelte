@@ -88,16 +88,18 @@
             data-testid="session-result"
             class="flex flex-wrap gap-x-3 py-1.5 text-sm text-gray-600 dark:text-gray-300">
             {#if leagueResult}
-                <span
-                    >League <span class="font-semibold text-gray-900 dark:text-gray-100"
-                        >{leagueResult}</span
-                    ></span>
+                <span>
+                    League <span class="font-semibold text-gray-900 dark:text-gray-100">
+                        {leagueResult}
+                    </span>
+                </span>
             {/if}
             {#if cupResult}
-                <span
-                    >Cup <span class="font-semibold text-gray-900 dark:text-gray-100"
-                        >{cupResult}</span
-                    ></span>
+                <span>
+                    Cup <span class="font-semibold text-gray-900 dark:text-gray-100">
+                        {cupResult}
+                    </span>
+                </span>
             {/if}
         </div>
     {/if}

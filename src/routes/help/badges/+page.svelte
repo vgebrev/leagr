@@ -170,7 +170,7 @@
             <p class="mb-3 text-sm text-gray-500 dark:text-gray-400">{section.blurb}</p>
             <dl class="grid grid-cols-[max-content_1fr] items-center gap-1">
                 {#each badgesIn(section) as badge (badge.id)}
-                    {@const replaces = supersededBy(badge)}
+                    {const replaces = $derived(supersededBy(badge))}
                     <dt class="flex items-center"><BadgeChip {badge} /></dt>
                     <dd class="min-w-0 text-sm">
                         <div>{explainBadge(badge)}</div>

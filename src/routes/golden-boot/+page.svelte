@@ -157,16 +157,20 @@
         shadow>
         <TableHead class="dark:text-gray-300">
             <TableHeadCell class="px-1 py-1.5 text-center">#</TableHeadCell>
-            <TableHeadCell class="px-1 py-1.5 font-bold text-gray-900 dark:text-white"
-                >Player</TableHeadCell>
+            <TableHeadCell class="px-1 py-1.5 font-bold text-gray-900 dark:text-white">
+                Player
+            </TableHeadCell>
             <TableHeadCell
-                class="px-1 py-1.5 text-center font-medium text-gray-500 dark:text-gray-300"
-                >League</TableHeadCell>
+                class="px-1 py-1.5 text-center font-medium text-gray-500 dark:text-gray-300">
+                League
+            </TableHeadCell>
             <TableHeadCell
-                class="px-1 py-1.5 text-center font-medium text-gray-500 dark:text-gray-300"
-                >Cup</TableHeadCell>
-            <TableHeadCell class="px-1 py-1.5 text-center font-bold dark:text-white"
-                >Total</TableHeadCell>
+                class="px-1 py-1.5 text-center font-medium text-gray-500 dark:text-gray-300">
+                Cup
+            </TableHeadCell>
+            <TableHeadCell class="px-1 py-1.5 text-center font-bold dark:text-white">
+                Total
+            </TableHeadCell>
         </TableHead>
         <TableBody>
             {#each scorers as scorer, index (index)}
@@ -191,8 +195,9 @@
                         class="px-1 py-1.5 text-center font-medium text-gray-500 dark:text-gray-300">
                         <span>{scorer.cupGoals}</span>
                     </TableBodyCell>
-                    <TableBodyCell class="px-1 py-1.5 text-center font-bold"
-                        >{scorer.totalGoals}</TableBodyCell>
+                    <TableBodyCell class="px-1 py-1.5 text-center font-bold">
+                        {scorer.totalGoals}
+                    </TableBodyCell>
                 </TableBodyRow>
             {/each}
         </TableBody>

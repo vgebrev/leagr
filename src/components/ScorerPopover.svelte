@@ -55,7 +55,7 @@
         {/if}
 
         {#each players as player, i (i)}
-            {@const playerName = getPlayerName(player)}
+            {const playerName = $derived(getPlayerName(player))}
             <div class="my-1 flex items-center justify-between gap-1">
                 <span class="flex-1 truncate text-sm font-medium">{playerName}</span>
                 <div class="flex items-center gap-1">

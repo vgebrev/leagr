@@ -369,7 +369,7 @@ await manager.addPlayer('John Doe', date);
 
 ### Docker Deployment
 
-- **Multi-stage build** using Node.js 24 Alpine for minimal image size
+- **Multi-stage build** using Node.js 26 (alpine build, Debian 13 distroless runtime)
 - **Automated deployment** via `deploy.sh` script:
     - Runs full test suite before deployment
     - Creates backup of running container

@@ -11,7 +11,9 @@
         <li data-disabled={String(Boolean(action.disabled))}>
             <button
                 type="button"
-                onclick={action.onclick}>{action.label}</button>
+                onclick={action.onclick}>
+                {action.label}
+            </button>
         </li>
     {/each}
 </ul>

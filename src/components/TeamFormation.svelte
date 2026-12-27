@@ -194,7 +194,7 @@
         <!-- A withdrawn pick recedes rather than shouting: they are still shown, because
              the squad was picked with them in it, but faded so the marker below reads as
              the thing that matters about the tile now. -->
-        {@const faded = isWithdrawn ? 'opacity-50' : ''}
+        {const faded = $derived(isWithdrawn ? 'opacity-50' : '')}
         <div class="block sm:hidden {faded}">
             <Avatar
                 {avatarUrl}
@@ -307,13 +307,17 @@
         {#each formation as line, i (i)}
             <div class="flex items-center justify-around gap-2">
                 {#each line as player, j (j)}
-                    {@const isEmpty = !player?.name}
-                    {@const isCaptain = !isEmpty && player.name === captain}
-                    {@const isWithdrawn = !isEmpty && withdrawnPlayers.includes(player.name)}
-                    {@const avatarUrl = player?.avatar
-                        ? `/api/rankings/${encodeURIComponent(player.name)}/avatar`
-                        : null}
-                    {@const stats = isEmpty ? null : statsWithTotal[player.name]}
+                    {const isEmpty = $derived(!player?.name)}
+                    {const isCaptain = $derived(!isEmpty && player.name === captain)}
+                    {const isWithdrawn = $derived(
+                        !isEmpty && withdrawnPlayers.includes(player.name)
+                    )}
+                    {const avatarUrl = $derived(
+                        player?.avatar
+                            ? `/api/rankings/${encodeURIComponent(player.name)}/avatar`
+                            : null
+                    )}
+                    {const stats = $derived(isEmpty ? null : statsWithTotal[player.name])}
                     <div
                         class="relative {statsLayout === 'inline'
                             ? 'flex flex-col items-center gap-0.5'
@@ -344,16 +348,22 @@
                                 <div
                                     class="pointer-events-none absolute top-0 left-1/2 h-10 w-10 -translate-x-1/2 sm:h-20 sm:w-20">
                                     {#if oncaptain || isCaptain}
-                                        {@const label = isCaptain
-                                            ? `${player.name} is captain`
-                                            : `Make ${player.name} captain`}
-                                        {@const colors = isCaptain ? ARMBAND_ON : ARMBAND_OFF}
+                                        {const label = $derived(
+                                            isCaptain
+                                                ? `${player.name} is captain`
+                                                : `Make ${player.name} captain`
+                                        )}
+                                        {const colors = $derived(
+                                            isCaptain ? ARMBAND_ON : ARMBAND_OFF
+                                        )}
                                         {#if oncaptain}
                                             <button
                                                 type="button"
                                                 class="{ARMBAND_BASE} {colors} pointer-events-auto cursor-pointer"
                                                 aria-label={label}
-                                                onclick={() => oncaptain(player.name)}>C</button>
+                                                onclick={() => oncaptain(player.name)}>
+                                                C
+                                            </button>
                                         {:else}
                                             <div
                                                 class="{ARMBAND_BASE} {colors}"
@@ -392,11 +402,13 @@
                             <div
                                 class="flex items-center gap-1 rounded bg-black/50 px-1.5 py-0.5 text-[10px] font-bold text-white backdrop-blur-sm">
                                 {#each statDefs as { key, prefix, suffix }, index (key)}
-                                    {@const val = stats[key]}
+                                    {const val = $derived(stats[key])}
                                     {#if index > 0}
                                         <span
                                             class="font-normal text-white/40"
-                                            aria-hidden="true">|</span>
+                                            aria-hidden="true">
+                                            |
+                                        </span>
                                     {/if}
                                     <!-- Null is "not scored yet", which a 0 would misreport. -->
                                     <span>
@@ -410,8 +422,8 @@
                             <div
                                 class="flex flex-col gap-0.5 rounded bg-black/50 px-1.5 py-1 text-white backdrop-blur-sm">
                                 {#each statDefs as { key, label, Icon, divider, prefix, suffix } (key)}
-                                    {@const val = stats[key] ?? 0}
-                                    {@const isLeader = val > 0 && val === statMaxes[key]}
+                                    {const val = $derived(stats[key] ?? 0)}
+                                    {const isLeader = $derived(val > 0 && val === statMaxes[key])}
                                     <div
                                         class="flex items-center gap-1 {divider
                                             ? 'mt-0.5 border-t border-white/25 pt-1'
@@ -425,7 +437,9 @@
                                         <span
                                             class="text-[10px] {isLeader
                                                 ? 'text-yellow-400'
-                                                : 'text-gray-300'}">{label}</span>
+                                                : 'text-gray-300'}">
+                                            {label}
+                                        </span>
                                         <span
                                             class="ms-auto text-[10px] font-bold {isLeader
                                                 ? 'text-yellow-400'

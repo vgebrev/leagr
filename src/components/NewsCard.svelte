@@ -231,7 +231,7 @@
             <TrophyIcon class="h-3 w-3 text-amber-600" />
         </span>
     {:else}
-        {@const meta = iconFor(thread)}
+        {const meta = $derived(iconFor(thread))}
         <meta.icon class="mt-0.5 h-4 w-4 shrink-0 {meta.color}" />
     {/if}
 {/snippet}
@@ -242,7 +242,9 @@
         role="button"
         tabindex="0"
         onclick={activate}
-        onkeydown={onKeyActivate(activate)}>{display}</span>
+        onkeydown={onKeyActivate(activate)}>
+        {display}
+    </span>
 {/snippet}
 
 <div
@@ -276,7 +278,9 @@
                             <span class="flex flex-wrap items-center gap-x-3 gap-y-1">
                                 <span class="font-medium">Stars of the day:</span>
                                 {#each thread.winners as winner (winner.category)}
-                                    {@const Icon = awardIcons[winner.category] ?? StarSolid}
+                                    {const Icon = $derived(
+                                        awardIcons[winner.category] ?? StarSolid
+                                    )}
                                     <span
                                         class="inline-flex items-center gap-1"
                                         title={awardLabels[winner.category]}>

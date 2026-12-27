@@ -277,7 +277,9 @@
                         removeStoredAdminCode(data.leagueId);
                         hasAdmin = false;
                         setNotification('Admin privileges removed for this device.', 'info');
-                    }}><ShieldCheckOutline class="me-2 h-4 w-4" /> Release Admin</Button>
+                    }}>
+                    <ShieldCheckOutline class="me-2 h-4 w-4" /> Release Admin
+                </Button>
             </div>
         </AccordionItem>
     </Accordion>

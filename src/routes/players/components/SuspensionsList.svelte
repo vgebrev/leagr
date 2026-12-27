@@ -20,8 +20,9 @@
 </script>
 
 <div class="flex flex-col gap-2">
-    <span class="block text-sm font-medium text-gray-700 rtl:text-right dark:text-gray-200"
-        >Suspensions</span>
+    <span class="block text-sm font-medium text-gray-700 rtl:text-right dark:text-gray-200">
+        Suspensions
+    </span>
     <Listgroup class="w-full gap-0">
         {#if suspendedPlayers.length === 0}
             <ListgroupItem class="p-1 ps-2 text-sm text-gray-500 italic">

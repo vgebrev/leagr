@@ -88,7 +88,9 @@
             <div>
                 <Label
                     for="email"
-                    class="mb-2">Organiser Email</Label>
+                    class="mb-2">
+                    Organiser Email
+                </Label>
                 <Input
                     id="email"
                     type="email"

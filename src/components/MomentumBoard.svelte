@@ -126,12 +126,12 @@
 <!-- Form (heat level) as flames (hot) or snowflakes (cold); one lit icon per
      20th percentile, the rest ghosted. Neutral (|value| < 0.1) is fully ghosted. -->
 {#snippet formIcons(/** @type {number} */ value)}
-    {@const ghost = 'text-gray-300 dark:text-gray-600'}
-    {@const hot = value >= 0}
-    {@const lit = Math.abs(value) >= 0.1 ? iconCount(value) : 0}
-    {@const Icon = hot ? FireSolid : SnowflakeIcon}
-    {@const litColor = hot ? 'text-orange-500' : 'text-blue-500'}
-    {@const mood = lit === 0 ? 'Neutral' : hot ? 'Hot form' : 'Cold form'}
+    {const ghost = 'text-gray-300 dark:text-gray-600'}
+    {const hot = $derived(value >= 0)}
+    {const lit = $derived(Math.abs(value) >= 0.1 ? iconCount(value) : 0)}
+    {const Icon = $derived(hot ? FireSolid : SnowflakeIcon)}
+    {const litColor = $derived(hot ? 'text-orange-500' : 'text-blue-500')}
+    {const mood = $derived(lit === 0 ? 'Neutral' : hot ? 'Hot form' : 'Cold form')}
     <span
         class="flex items-center gap-px sm:gap-0.5"
         title="{mood} ({Math.round(value * 100)}%)">
@@ -146,19 +146,21 @@
      is what explains a cold-but-rising (or hot-but-fading) player at a glance.
      The signed delta stays in the tooltip for anyone who wants the number. -->
 {#snippet deltaTrend(/** @type {number} */ swing)}
-    {@const up = swing >= SWING_DEADBAND}
-    {@const down = swing <= -SWING_DEADBAND}
-    {@const strong = Math.abs(swing) >= SWING_STRONG}
-    {@const color = up ? 'text-green-500' : down ? 'text-red-500' : 'text-gray-500'}
-    {@const label = up
-        ? strong
-            ? 'Surging'
-            : 'Heating up'
-        : down
-          ? strong
-              ? 'Slumping'
-              : 'Cooling off'
-          : 'Consistent'}
+    {const up = $derived(swing >= SWING_DEADBAND)}
+    {const down = $derived(swing <= -SWING_DEADBAND)}
+    {const strong = $derived(Math.abs(swing) >= SWING_STRONG)}
+    {const color = $derived(up ? 'text-green-500' : down ? 'text-red-500' : 'text-gray-500')}
+    {const label = $derived(
+        up
+            ? strong
+                ? 'Surging'
+                : 'Heating up'
+            : down
+              ? strong
+                  ? 'Slumping'
+                  : 'Cooling off'
+              : 'Consistent'
+    )}
     <span
         class="flex items-center justify-start gap-0.5 whitespace-nowrap {color}"
         title="{label} ({formatSwing(swing)} on last session)">
@@ -222,8 +224,8 @@
 
 <!-- Champions fallback for long runs: per-type counts, keeping crown/cup apart. -->
 {#snippet trophySummary(/** @type {Array<{league: boolean, cup: boolean}>} */ streak)}
-    {@const leagueWins = streak.filter((s) => s.league).length}
-    {@const cupWins = streak.filter((s) => s.cup).length}
+    {const leagueWins = $derived(streak.filter((s) => s.league).length)}
+    {const cupWins = $derived(streak.filter((s) => s.cup).length)}
     <span class="flex w-max items-center gap-2">
         {#if leagueWins}
             <span
@@ -284,8 +286,9 @@
             <TableHead class="dark:text-gray-300">
                 <TableHeadCell class="w-6 px-1 py-1.5 text-center">#</TableHeadCell>
                 <TableHeadCell
-                    class="max-w-0 px-1 py-1.5 font-bold text-gray-900 dark:text-gray-100"
-                    >Player</TableHeadCell>
+                    class="max-w-0 px-1 py-1.5 font-bold text-gray-900 dark:text-gray-100">
+                    Player
+                </TableHeadCell>
                 <TableHeadCell class="w-px px-1 py-1.5 text-left">Streak</TableHeadCell>
                 <TableHeadCell class="w-px px-1 py-1.5 text-left">Form</TableHeadCell>
                 <TableHeadCell class="w-px px-1 py-1.5 text-left">Trend</TableHeadCell>
@@ -325,7 +328,7 @@
                             {:else}
                                 <span class="flex flex-col gap-0.5">
                                     {#each entry.badges ?? [] as badge (badge.type)}
-                                        {@const meta = badgeMeta[badge.type]}
+                                        {const meta = $derived(badgeMeta[badge.type])}
                                         {#if meta}
                                             {@render iconRun(
                                                 meta.icon,

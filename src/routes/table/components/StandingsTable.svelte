@@ -45,14 +45,16 @@
         <TableHead class="bg-gray-200 dark:text-gray-300">
             <TableHeadCell class="px-1 py-1.5 text-center">#</TableHeadCell>
             <TableHeadCell
-                class="max-w-32 overflow-hidden px-1 py-1.5 text-center text-ellipsis whitespace-nowrap"
-                >Team</TableHeadCell>
+                class="max-w-32 overflow-hidden px-1 py-1.5 text-center text-ellipsis whitespace-nowrap">
+                Team
+            </TableHeadCell>
             <TableHeadCell class="px-1 py-1.5 text-center">P</TableHeadCell>
             <TableHeadCell class="px-1 py-1.5 text-center">W</TableHeadCell>
             <TableHeadCell class="px-1 py-1.5 text-center">D</TableHeadCell>
             <TableHeadCell class="px-1 py-1.5 text-center">L</TableHeadCell>
-            <TableHeadCell class="px-1 py-1.5 text-center text-black dark:text-white"
-                >Pts</TableHeadCell>
+            <TableHeadCell class="px-1 py-1.5 text-center text-black dark:text-white">
+                Pts
+            </TableHeadCell>
             <TableHeadCell class="px-1 py-1.5 text-center">GF</TableHeadCell>
             <TableHeadCell class="px-1 py-1.5 text-center">GA</TableHeadCell>
             <TableHeadCell class="px-1 py-1.5 text-center">GD</TableHeadCell>
@@ -63,8 +65,8 @@
                     <TableBodyCell class="px-1 py-1.5 text-center">
                         {index + 1}
                     </TableBodyCell>
-                    <TableBodyCell class="max-w-32 overflow-hidden px-1 py-1.5 text-center"
-                        ><div
+                    <TableBodyCell class="max-w-32 overflow-hidden px-1 py-1.5 text-center">
+                        <div
                             class="flex justify-between overflow-hidden"
                             onclick={() => handleCelebrate(index)}
                             onkeydown={(e) => {
@@ -110,14 +112,15 @@
         </TableBody>
     </Table>
 {:else}
-    <Alert class="glass flex items-center border py-2"
-        ><ExclamationCircleSolid /><span>
+    <Alert class="glass flex items-center border py-2">
+        <ExclamationCircleSolid /><span>
             Schedule some <Button
                 color="alternative"
                 class="align-middle"
                 href="/games?date={date}"
-                size="xs"
-                ><CalendarMonthSolid class="me-2 h-4 w-4"></CalendarMonthSolid>Games</Button> and enter
-            their scores to see the standings.</span>
+                size="xs">
+                <CalendarMonthSolid class="me-2 h-4 w-4"></CalendarMonthSolid>Games
+            </Button> and enter their scores to see the standings.
+        </span>
     </Alert>
 {/if}

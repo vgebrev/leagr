@@ -122,7 +122,9 @@
 
         <span
             class="sr-only"
-            aria-live="polite">{announcement}</span>
+            aria-live="polite">
+            {announcement}
+        </span>
 
         {#if !matchTimer.expanded}
             {@render clockFace('text-base')}

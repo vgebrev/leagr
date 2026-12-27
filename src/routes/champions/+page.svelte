@@ -225,8 +225,9 @@
             shadow>
             <TableHead class="dark:text-gray-300">
                 <TableHeadCell class="px-1 py-1.5 text-center">#</TableHeadCell>
-                <TableHeadCell class="px-1 py-1.5 font-bold text-gray-900 dark:text-gray-100"
-                    >Player</TableHeadCell>
+                <TableHeadCell class="px-1 py-1.5 font-bold text-gray-900 dark:text-gray-100">
+                    Player
+                </TableHeadCell>
                 <TableHeadCell class="px-1 py-1.5 text-center">League Wins</TableHeadCell>
                 <TableHeadCell class="px-1 py-1.5 text-center">Cup Wins</TableHeadCell>
                 <TableHeadCell class="px-1 py-1.5 text-center">Total</TableHeadCell>
@@ -278,8 +279,9 @@
                                 <span class="text-gray-400 dark:text-gray-300">0</span>
                             {/if}
                         </TableBodyCell>
-                        <TableBodyCell class="px-1 py-1.5 text-center font-medium"
-                            >{champion.totalChampionships}</TableBodyCell>
+                        <TableBodyCell class="px-1 py-1.5 text-center font-medium">
+                            {champion.totalChampionships}
+                        </TableBodyCell>
                     </TableBodyRow>
                 {/each}
             </TableBody>
