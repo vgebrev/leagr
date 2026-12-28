@@ -62,58 +62,68 @@
             <Radio
                 bind:group={selectedTeamConfig}
                 value={config}
-                disabled={!canGenerateTeams}
-                ><div class="items-between flex gap-2">
-                    <span class="semi-bold">{config.teams} Teams</span><span
-                        >({config.teamSizes.join(', ')} Players)</span>
-                </div></Radio>
+                disabled={!canGenerateTeams}>
+                <div class="items-between flex gap-2">
+                    <span class="semi-bold">{config.teams} Teams</span><span>
+                        ({config.teamSizes.join(', ')} Players)
+                    </span>
+                </div>
+            </Radio>
         </div>
     {/each}
     {#if teamConfig.length === 0}
         {#if isConfigurationConflict}
-            <Alert class="glass flex items-center border py-2"
-                ><ExclamationCircleSolid /><span
-                    >{configurationMessage}
+            <Alert class="glass flex items-center border py-2">
+                <ExclamationCircleSolid /><span>
+                    {configurationMessage}
                     <Button
                         color="alternative"
                         href="/settings?date={date}"
-                        size="xs"
-                        ><AdjustmentsHorizontalSolid class="me-2 h-4 w-4" />Settings</Button
-                    ></span
-                ></Alert>
+                        size="xs">
+                        <AdjustmentsHorizontalSolid class="me-2 h-4 w-4" />Settings
+                    </Button>
+                </span>
+            </Alert>
         {:else}
-            <Alert class="glass flex items-center border py-2"
-                ><ExclamationCircleSolid /><span
-                    >More <Button
+            <Alert class="glass flex items-center border py-2">
+                <ExclamationCircleSolid /><span>
+                    More <Button
                         color="alternative"
                         class="align-middle"
                         href="/players?date={date}"
-                        size="xs"><UserSolid class="me-2 h-4 w-4"></UserSolid>Players</Button> are needed
-                    to make teams.</span
-                ></Alert>
+                        size="xs">
+                        <UserSolid class="me-2 h-4 w-4"></UserSolid>Players
+                    </Button> are needed to make teams.
+                </span>
+            </Alert>
         {/if}
     {/if}
 </div>
 <div class="flex flex-col gap-2">
     <Button
         onclick={() => handleGenerate(false)}
-        disabled={!canGenerateTeams}
-        ><UsersGroupSolid class="me-2 h-4 w-4" /> Generate Teams</Button>
+        disabled={!canGenerateTeams}>
+        <UsersGroupSolid class="me-2 h-4 w-4" /> Generate Teams
+    </Button>
 
     {#if drawHistory && hasExistingTeams}
         <Button
             color="alternative"
-            onclick={() => onreplay?.(drawHistory)}
-            ><ClapperboardPlaySolid class="me-2 h-4 w-4" /> Replay Draw</Button>
+            onclick={() => onreplay?.(drawHistory)}>
+            <ClapperboardPlaySolid class="me-2 h-4 w-4" /> Replay Draw
+        </Button>
     {/if}
 </div>
 {#if confirmRegenerate}
-    <Alert class="glass flex items-center border"
-        ><ExclamationCircleSolid /><span
-            >Teams have already been generated. Are you sure you want to regenerate them?</span>
+    <Alert class="glass flex items-center border">
+        <ExclamationCircleSolid /><span>
+            Teams have already been generated. Are you sure you want to regenerate them?
+        </span>
         <Button
             size="xs"
             class="align-middle"
-            onclick={() => handleGenerate(true)}>Yes</Button
-        ></Alert>
+            onclick={() => handleGenerate(true)}>
+            Yes
+        </Button>
+    </Alert>
 {/if}

@@ -460,8 +460,10 @@
                         <div
                             class="absolute top-[1px] right-[3px] left-[3px] z-20 h-0.5 overflow-hidden rounded-t-3xl bg-gray-200/50 dark:bg-gray-700/50">
                             <div
-                                class="progress-bar bg-primary-500 h-full opacity-75"
-                                class:paused={isPaused}>
+                                class={[
+                                    'progress-bar bg-primary-500 h-full opacity-75',
+                                    { paused: isPaused }
+                                ]}>
                             </div>
                         </div>
                         {#if slide?.star}

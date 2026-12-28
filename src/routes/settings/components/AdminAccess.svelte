@@ -53,7 +53,9 @@
         <div>
             <Label
                 for="admin-code"
-                class="mb-2">Admin Code</Label>
+                class="mb-2">
+                Admin Code
+            </Label>
             <Input
                 id="admin-code"
                 type="password"

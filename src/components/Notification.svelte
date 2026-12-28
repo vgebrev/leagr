@@ -33,7 +33,7 @@
     class="border-primary-400 glass z-50 flex items-center border bg-white shadow-lg dark:bg-gray-800"
     position="top-right">
     {#snippet icon()}
-        {@const IconComponent = config?.icon || typeConfig.error.icon}
+        {const IconComponent = $derived(config?.icon || typeConfig.error.icon)}
         <IconComponent class="h-4 w-4" />
     {/snippet}
     {$notification?.message || ''}

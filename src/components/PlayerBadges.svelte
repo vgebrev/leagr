@@ -27,7 +27,7 @@
 {#if badges.length > 0}
     <div class="mt-1 flex flex-wrap justify-center gap-1 space-y-1 space-x-1">
         {#each badges as badge (badge.id)}
-            {@const triggerId = `${baseId}-${badge.id}`}
+            {const triggerId = $derived(`${baseId}-${badge.id}`)}
             <BadgeChip
                 {badge}
                 id={triggerId}

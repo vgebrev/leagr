@@ -84,7 +84,7 @@
     <!-- Player rows -->
     <div class="flex flex-col gap-0 p-1">
         {#each players as player (player)}
-            {@const count = getCount(player)}
+            {const count = $derived(getCount(player))}
             <div class="flex items-center gap-1 py-0.5">
                 <button
                     type="button"
@@ -116,7 +116,7 @@
             </div>
         {/each}
         {#if mode === 'goals' && players.length > 0}
-            {@const ownGoalCount = getCount(RESERVED_SCORER_KEYS.OWN_GOAL)}
+            {const ownGoalCount = $derived(getCount(RESERVED_SCORER_KEYS.OWN_GOAL))}
             <div class="mt-0.5 flex items-center gap-1 border-t border-white/20 pt-1">
                 <span class="min-w-0 flex-1 truncate text-sm">Own Goal</span>
                 <Button

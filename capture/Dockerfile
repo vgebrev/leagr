@@ -3,7 +3,7 @@
 #
 # Same pinned base as the app's prod-deps stage. Not the official Playwright image: that is
 # 3.65 GB with every browser; this is about 1.5 GB.
-FROM node:24-bookworm-slim@sha256:2fe369e969550cde8e867afc3fe370b260140cab4a23d467074295b42163d553
+FROM node:26-trixie-slim@sha256:a74d637856659a6f5bb7e8e815a0c9c0be1901711ae0d0279c1e8a53e8d0c27e
 
 ENV NODE_ENV=production \
     PLAYWRIGHT_BROWSERS_PATH=/ms-playwright \

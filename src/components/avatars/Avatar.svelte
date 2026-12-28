@@ -44,9 +44,7 @@
 <div class="relative inline-block {shadowClasses}">
     <button
         type="button"
-        class="relative"
-        class:cursor-pointer={isClickable}
-        class:cursor-default={!isClickable}
+        class={['relative', { 'cursor-pointer': isClickable, 'cursor-default': !isClickable }]}
         {onclick}
         disabled={!isClickable}>
         <Avatar

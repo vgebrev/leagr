@@ -669,14 +669,17 @@
         data-capture-clip={capture ? '' : undefined}>
         <!-- Flying Logo Animation -->
         {#if flyingLogo}
-            {@const logoStyle =
-                teamStyles[/** @type {TeamColour} */ (flyingLogo.color)] || teamStyles.blue}
+            {const logoStyle = $derived(
+                teamStyles[/** @type {TeamColour} */ (flyingLogo.color)] || teamStyles.blue
+            )}
             <div
                 class="pointer-events-none absolute z-50 origin-center transform transition-all duration-400 ease-in-out {flyingLogoScale} {flyingLogoOpacity} drop-shadow-2xl drop-shadow-gray-950"
                 style="left: {flyingLogoPosition.x}px; top: {flyingLogoPosition.y}px; width: {flyingLogoSize}px;">
                 <div
-                    class="w-full overflow-hidden rounded-xl shadow-xl"
-                    class:logo-pulse={flyingLogoPulsing}>
+                    class={[
+                        'w-full overflow-hidden rounded-xl shadow-xl',
+                        { 'logo-pulse': flyingLogoPulsing }
+                    ]}>
                     <div
                         class="px-2 py-1 text-center text-sm font-bold uppercase {logoStyle.header}">
                         {flyingLogo.teamName}
@@ -695,10 +698,10 @@
 
         <!-- Flying Player Animation -->
         {#if isFlying && animatingPlayer}
-            {@const playerAvatar = getPlayerAvatar(animatingPlayer)}
-            {@const avatarUrl = playerAvatar
-                ? `/api/rankings/${encodeURIComponent(animatingPlayer)}/avatar`
-                : null}
+            {const playerAvatar = $derived(getPlayerAvatar(animatingPlayer))}
+            {const avatarUrl = $derived(
+                playerAvatar ? `/api/rankings/${encodeURIComponent(animatingPlayer)}/avatar` : null
+            )}
             <div
                 class="pointer-events-none absolute z-50 origin-center transform rounded-lg transition-all duration-1400 ease-in-out {flyingPlayerClasses} drop-shadow-xl drop-shadow-gray-950"
                 style="left: {flyingPlayerPosition.x}px; top: {flyingPlayerPosition.y}px;"
@@ -775,8 +778,9 @@
             <div class="pot min-w-0 flex-1">
                 <Listgroup class="shadow-lg">
                     <ListgroupItem
-                        class="bg-gray-400 px-2 py-1 text-xs font-bold text-gray-900 uppercase dark:bg-gray-500 dark:text-gray-200"
-                        >{potName}</ListgroupItem>
+                        class="bg-gray-400 px-2 py-1 text-xs font-bold text-gray-900 uppercase dark:bg-gray-500 dark:text-gray-200">
+                        {potName}
+                    </ListgroupItem>
                     {#each players as player (player.name)}
                         <ListgroupItem
                             class={`px-2 py-1 text-xs transition-all duration-500 ${
@@ -789,8 +793,10 @@
                                 </div>
                                 {#if player.elo != null && showPlayerRankings}
                                     <div
-                                        class="text-xs font-light whitespace-nowrap opacity-70"
-                                        class:italic={player.isProvisional}
+                                        class={[
+                                            'text-xs font-light whitespace-nowrap opacity-70',
+                                            { italic: player.isProvisional }
+                                        ]}
                                         title={player.isProvisional
                                             ? `Provisional (actual: ${player.actualElo ?? player.elo})`
                                             : ''}>
@@ -805,15 +811,15 @@
         {/snippet}
 
         <!-- Pots Section -->
-        <div
-            class="pots-section mb-2"
-            class:invisible={!potsVisible}>
+        <div class={['pots-section mb-2', { invisible: !potsVisible }]}>
             {#if currentPots.length === 1}
                 <!-- Random draw: split single pot into grid layout -->
-                {@const teamCount = Object.keys(currentTeams).length}
-                {@const playersPerPot = teamCount * 2}
-                {@const totalColumns = Math.ceil(currentPots[0].players.length / playersPerPot)}
-                {@const createColumns = () => {
+                {const teamCount = $derived(Object.keys(currentTeams).length)}
+                {const playersPerPot = $derived(teamCount * 2)}
+                {const totalColumns = $derived(
+                    Math.ceil(currentPots[0].players.length / playersPerPot)
+                )}
+                {const createColumns = () => {
                     const cols = [];
                     for (let colIndex = 0; colIndex < totalColumns; colIndex++) {
                         const startIndex = colIndex * playersPerPot;
@@ -828,7 +834,7 @@
                     }
                     return cols;
                 }}
-                {@const columns = createColumns()}
+                {const columns = $derived(createColumns())}
                 <div class="pots-container">
                     <!-- Single spanning header for random teams -->
                     <div
@@ -841,8 +847,7 @@
                         style="grid-template-columns: repeat({totalColumns}, 1fr);">
                         {#each columns as column (column.index)}
                             <div
-                                class="pot min-w-0 flex-1"
-                                class:pot-reveal={potsVisible}
+                                class={['pot min-w-0 flex-1', { 'pot-reveal': potsVisible }]}
                                 style={potsVisible
                                     ? `animation-delay: ${column.index * 80}ms`
                                     : ''}>
@@ -861,8 +866,10 @@
                                                 </div>
                                                 {#if player.elo != null && showPlayerRankings}
                                                     <div
-                                                        class="text-xs font-light whitespace-nowrap opacity-70"
-                                                        class:italic={player.isProvisional}
+                                                        class={[
+                                                            'text-xs font-light whitespace-nowrap opacity-70',
+                                                            { italic: player.isProvisional }
+                                                        ]}
                                                         title={player.isProvisional
                                                             ? `Provisional (actual: ${player.actualElo ?? player.elo})`
                                                             : ''}>
@@ -884,8 +891,7 @@
                     style="width: 100%;">
                     {#each currentPots as pot, potIndex (potIndex)}
                         <div
-                            class="min-w-0 flex-1"
-                            class:pot-reveal={potsVisible}
+                            class={['min-w-0 flex-1', { 'pot-reveal': potsVisible }]}
                             style={potsVisible ? `animation-delay: ${potIndex * 80}ms` : ''}>
                             {@render potDisplay(pot.name, pot.players)}
                         </div>
@@ -899,8 +905,10 @@
             <div class="teams-container grid grid-cols-2 gap-2">
                 {#each Object.entries(currentTeamsWithRankings) as [teamName, teamData], i (i)}
                     <div
-                        class:table-reveal={revealedTeams.has(teamName)}
-                        class:opacity-0={!revealedTeams.has(teamName)}>
+                        class={{
+                            'table-reveal': revealedTeams.has(teamName),
+                            'opacity-0': !revealedTeams.has(teamName)
+                        }}>
                         <TeamTable
                             team={teamData.players}
                             {teamName}

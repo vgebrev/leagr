@@ -102,7 +102,9 @@
         <div>
             <Label
                 for="current-name"
-                class="mb-2">Current Name</Label>
+                class="mb-2">
+                Current Name
+            </Label>
             <Input
                 id="current-name"
                 type="text"
@@ -114,7 +116,9 @@
         <div>
             <Label
                 for="new-name"
-                class="mb-2">New Name</Label>
+                class="mb-2">
+                New Name
+            </Label>
             <Input
                 id="new-name"
                 type="text"

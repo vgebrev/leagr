@@ -70,27 +70,35 @@
                     <Tooltip
                         class="shadow-lg"
                         triggeredBy="#rank-up-{sanitizeId(player)}"
-                        transition={scale}>Moved up {data.rankMovement} places</Tooltip>
+                        transition={scale}>
+                        Moved up {data.rankMovement} places
+                    </Tooltip>
                 {:else if data.rankMovement < 0}
                     <span
                         class="flex items-center text-xs text-red-500"
                         id="rank-down-{sanitizeId(player)}">
-                        <AngleDownOutline class="h-4 w-4 shrink-0" /><sub
-                            >{Math.abs(data.rankMovement)}</sub>
+                        <AngleDownOutline class="h-4 w-4 shrink-0" /><sub>
+                            {Math.abs(data.rankMovement)}
+                        </sub>
                     </span>
                     <Tooltip
                         class="shadow-lg"
                         triggeredBy="#rank-down-{sanitizeId(player)}"
-                        transition={scale}>Moved down {Math.abs(data.rankMovement)} places</Tooltip>
+                        transition={scale}>
+                        Moved down {Math.abs(data.rankMovement)} places
+                    </Tooltip>
                 {:else}
                     <span
                         class="text-xs text-gray-500"
-                        id="rank-same-{sanitizeId(player)}"
-                        ><MinusOutline class="h-4 w-4 shrink-0" /></span>
+                        id="rank-same-{sanitizeId(player)}">
+                        <MinusOutline class="h-4 w-4 shrink-0" />
+                    </span>
                     <Tooltip
                         class="shadow-lg"
                         triggeredBy="#rank-same-{sanitizeId(player)}"
-                        transition={scale}>No rank movement</Tooltip>
+                        transition={scale}>
+                        No rank movement
+                    </Tooltip>
                 {/if}
             {/if}
         </div>
@@ -101,7 +109,9 @@
             role="button"
             tabindex="0"
             onclick={handlePlayerClick}
-            onkeydown={handlePlayerClick}>{player}</span>
+            onkeydown={handlePlayerClick}>
+            {player}
+        </span>
     </TableBodyCell>
     <TableBodyCell class={getSortClass('appearances')}>
         <span
@@ -110,7 +120,8 @@
             tabindex="0"
             onkeydown={() => handleSort('appearances')}
             onclick={() => handleSort('appearances')}>
-            {data.appearances}</span>
+            {data.appearances}
+        </span>
     </TableBodyCell>
     <TableBodyCell class={getSortClass('elo')}>
         <span
@@ -120,7 +131,8 @@
             tabindex="0"
             onkeydown={() => handleSort('elo')}
             onclick={() => handleSort('elo')}>
-            {data.elo?.rating ? Math.round(data.elo.rating) : '-'}</span>
+            {data.elo?.rating ? Math.round(data.elo.rating) : '-'}
+        </span>
     </TableBodyCell>
     <TableBodyCell class="hidden md:table-cell {getSortClass('points')}">
         <span
@@ -129,7 +141,9 @@
             aria-label="Sort by total points"
             tabindex="0"
             onkeydown={() => handleSort('points')}
-            onclick={() => handleSort('points')}>{data.points}</span>
+            onclick={() => handleSort('points')}>
+            {data.points}
+        </span>
     </TableBodyCell>
     <TableBodyCell class="hidden md:table-cell {getSortClass('rawAverage')}">
         <span
@@ -139,7 +153,8 @@
             tabindex="0"
             onkeydown={() => handleSort('rawAverage')}
             onclick={() => handleSort('rawAverage')}>
-            {data.rawAverage}</span>
+            {data.rawAverage}
+        </span>
     </TableBodyCell>
     <TableBodyCell class={getSortClass('rankingPoints')}>
         <span
@@ -149,6 +164,7 @@
             tabindex="0"
             onkeydown={() => handleSort('rankingPoints')}
             onclick={() => handleSort('rankingPoints')}>
-            {data.rankingPoints}</span>
+            {data.rankingPoints}
+        </span>
     </TableBodyCell>
 </TableBodyRow>

@@ -48,12 +48,12 @@ const maxIterations = 5000; // Increased from 75
 const hardConstraintLimit = 4; // Reject 4+ previous pairings
 
 // Normalized scoring with fixed weights (all metrics 0-1 scale)
-const W_ELO = 1.0;      // ELO balance weight
-const W_SPREAD = 0.7;   // ELO spread balance weight
-const W_PAIR = 1.3;     // Pairing novelty weight
+const W_ELO = 1.0; // ELO balance weight
+const W_SPREAD = 0.7; // ELO spread balance weight
+const W_PAIR = 1.3; // Pairing novelty weight
 
-const totalNorm = (eloNorm * W_ELO + spreadNorm * W_SPREAD + pairNorm * W_PAIR)
-                / (W_ELO + W_SPREAD + W_PAIR);
+const totalNorm =
+    (eloNorm * W_ELO + spreadNorm * W_SPREAD + pairNorm * W_PAIR) / (W_ELO + W_SPREAD + W_PAIR);
 
 // Hard constraint: reject solutions exceeding limits
 if (violatesHardConstraints(teams, hardConstraintLimit, hardEloDeltaLimit)) {

@@ -379,12 +379,13 @@
                 <tr
                     class={`${styles.row}`}
                     style={logoSrc ? 'background-color: transparent' : ''}>
-                    <td class="m-0 {sizeStyles[size]}"
-                        ><div class="flex items-center justify-between">
+                    <td class="m-0 {sizeStyles[size]}">
+                        <div class="flex items-center justify-between">
                             <div class="min-w-0 flex-1">
                                 {#if player}
-                                    {@const playerName =
-                                        typeof player === 'string' ? player : player.name}
+                                    {const playerName = $derived(
+                                        typeof player === 'string' ? player : player.name
+                                    )}
                                     <button
                                         onclick={() => onPlayerClick?.(playerName)}
                                         class="cursor-pointer truncate hover:underline">
@@ -398,11 +399,13 @@
                             </div>
                             <div class="ml-2 flex shrink-0 items-center gap-2">
                                 {#if player && showPlayerRankings && typeof player === 'object'}
-                                    {@const playerElo = player.elo}
+                                    {const playerElo = $derived(player.elo)}
                                     {#if playerElo != null}
                                         <span
-                                            class="text-xs whitespace-nowrap opacity-50"
-                                            class:italic={player.isProvisional}
+                                            class={[
+                                                'text-xs whitespace-nowrap opacity-50',
+                                                { italic: player.isProvisional }
+                                            ]}
                                             title={player.isProvisional
                                                 ? `Provisional (actual: ${player.actualElo ?? playerElo})`
                                                 : 'Established rating'}>
@@ -412,10 +415,11 @@
                                 {/if}
                                 {#if isPlayerList && player}
                                     <!-- Dropdown for unassigned/waiting list players -->
-                                    {@const playerName =
-                                        typeof player === 'string' ? player : player.name}
-                                    {@const restricted = !canManage(playerName)}
-                                    {@const actions = [
+                                    {const playerName = $derived(
+                                        typeof player === 'string' ? player : player.name
+                                    )}
+                                    {const restricted = $derived(!canManage(playerName))}
+                                    {const actions = $derived([
                                         ...(onAutoAssign && moveTargets.length > 0
                                             ? [
                                                   action('assign', 'Auto-assign', () =>
@@ -439,16 +443,17 @@
                                             () => handleRemoveFromList(playerName),
                                             restricted
                                         )
-                                    ]}
+                                    ])}
                                     <PlayerActionsDropdown
                                         {actions}
                                         canModifyList={canModifyList && anyEnabled(actions)}
                                         styleClass={styles.buttonClass} />
                                 {:else if onremove && player}
-                                    {@const playerName =
-                                        typeof player === 'string' ? player : player.name}
-                                    {@const restricted = !canManage(playerName)}
-                                    {@const actions = [
+                                    {const playerName = $derived(
+                                        typeof player === 'string' ? player : player.name
+                                    )}
+                                    {const restricted = $derived(!canManage(playerName))}
+                                    {const actions = $derived([
                                         ...(onassign ? moveActions(playerName) : []),
                                         action(
                                             'move-to-waiting',
@@ -479,14 +484,15 @@
                                                   })
                                               ]
                                             : [])
-                                    ]}
+                                    ])}
                                     <PlayerActionsDropdown
                                         {actions}
                                         canModifyList={canModifyList && anyEnabled(actions)}
                                         styleClass={styles.buttonClass} />
                                 {/if}
                             </div>
-                        </div></td>
+                        </div>
+                    </td>
                 </tr>
             {/each}
         </tbody>

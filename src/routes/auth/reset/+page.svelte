@@ -113,8 +113,9 @@
             <ExclamationCircleSolid /><span>
                 This reset link is invalid or has expired. Please <a
                     href={resolve('auth/forgot')}
-                    class="text-primary-600 hover:underline">request a new reset link</a
-                >.
+                    class="text-primary-600 hover:underline">
+                    request a new reset link
+                </a>.
             </span>
         </Alert>
 
@@ -131,7 +132,9 @@
             <div>
                 <Label
                     for="new-access-code"
-                    class="mb-2">New Access Code</Label>
+                    class="mb-2">
+                    New Access Code
+                </Label>
                 <div class="flex gap-2">
                     <Input
                         id="new-access-code"

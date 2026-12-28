@@ -319,8 +319,9 @@
                                 class="mt-0.5 inline-block h-3 w-3"
                                 icon="soccer" />
                             {#each homeScorers as scorer, i (i)}
-                                <span class="whitespace-nowrap"
-                                    >{scorer}{#if i < homeScorers.length - 1},{/if}</span>
+                                <span class="whitespace-nowrap">
+                                    {scorer}{#if i < homeScorers.length - 1},{/if}
+                                </span>
                             {/each}
                         {/if}
                     </div>
@@ -339,8 +340,9 @@
                                 class="mt-0.5 inline-block h-3 w-3"
                                 icon="soccer" />
                             {#each awayScorers as scorer, i (i)}
-                                <span class="whitespace-nowrap"
-                                    >{scorer}{#if i < awayScorers.length - 1},{/if}</span>
+                                <span class="whitespace-nowrap">
+                                    {scorer}{#if i < awayScorers.length - 1},{/if}
+                                </span>
                             {/each}
                         {/if}
                     </div>
@@ -401,8 +403,9 @@
                             class="mt-0.5 inline-block h-3 w-3"
                             icon="soccer" />
                         {#each homeScorers as scorer, i (i)}
-                            <span class="whitespace-nowrap"
-                                >{scorer}{#if i < homeScorers.length - 1},{/if}</span>
+                            <span class="whitespace-nowrap">
+                                {scorer}{#if i < homeScorers.length - 1},{/if}
+                            </span>
                         {/each}
                     </div>
                 {/if}
@@ -459,8 +462,9 @@
                             class="mt-0.5 inline-block h-3 w-3"
                             icon="soccer" />
                         {#each awayScorers as scorer, i (i)}
-                            <span class="whitespace-nowrap"
-                                >{scorer}{#if i < awayScorers.length - 1},{/if}</span>
+                            <span class="whitespace-nowrap">
+                                {scorer}{#if i < awayScorers.length - 1},{/if}
+                            </span>
                         {/each}
                     </div>
                 {/if}

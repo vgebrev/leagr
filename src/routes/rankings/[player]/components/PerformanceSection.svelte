@@ -217,8 +217,8 @@
                 <Toggle
                     bind:checked={showMissedSessions}
                     size="small"
-                    class="text-xs font-normal"
-                    >{#snippet offLabel()}
+                    class="text-xs font-normal">
+                    {#snippet offLabel()}
                         Show missed sessions{/snippet}
                 </Toggle>
             </div>
@@ -337,11 +337,13 @@
                         viewBox="0 0 {leagueChartData.chartWidth} {leagueChartData.chartHeight}"
                         class="overflow-visible">
                         {#each leagueDistribution as item, i (i)}
-                            {@const y =
-                                i * (leagueChartData.barHeight + leagueChartData.barSpacing)}
-                            {@const barWidth =
+                            {const y = $derived(
+                                i * (leagueChartData.barHeight + leagueChartData.barSpacing)
+                            )}
+                            {const barWidth = $derived(
                                 (item.count / leagueChartData.maxCount) *
-                                leagueChartData.maxBarWidth}
+                                    leagueChartData.maxBarWidth
+                            )}
 
                             <!-- Label -->
                             <text
@@ -381,12 +383,14 @@
 
                         <!-- Missed Sessions Bar (if enabled and has missed sessions) -->
                         {#if showMissedSessions && leagueMissedCount > 0}
-                            {@const i = leagueDistribution.length}
-                            {@const y =
-                                i * (leagueChartData.barHeight + leagueChartData.barSpacing)}
-                            {@const barWidth =
+                            {const i = $derived(leagueDistribution.length)}
+                            {const y = $derived(
+                                i * (leagueChartData.barHeight + leagueChartData.barSpacing)
+                            )}
+                            {const barWidth = $derived(
                                 (leagueMissedCount / leagueChartData.maxCount) *
-                                leagueChartData.maxBarWidth}
+                                    leagueChartData.maxBarWidth
+                            )}
 
                             <!-- Label -->
                             <text
@@ -434,9 +438,12 @@
                         viewBox="0 0 {cupChartData.chartWidth} {cupChartData.chartHeight}"
                         class="overflow-visible">
                         {#each cupDistribution as item, i (i)}
-                            {@const y = i * (cupChartData.barHeight + cupChartData.barSpacing)}
-                            {@const barWidth =
-                                (item.count / cupChartData.maxCount) * cupChartData.maxBarWidth}
+                            {const y = $derived(
+                                i * (cupChartData.barHeight + cupChartData.barSpacing)
+                            )}
+                            {const barWidth = $derived(
+                                (item.count / cupChartData.maxCount) * cupChartData.maxBarWidth
+                            )}
 
                             <!-- Label -->
                             <text
@@ -470,10 +477,13 @@
 
                         <!-- Missed Sessions Bar (if enabled and has missed sessions) -->
                         {#if showMissedSessions && cupMissedCount > 0}
-                            {@const i = cupDistribution.length}
-                            {@const y = i * (cupChartData.barHeight + cupChartData.barSpacing)}
-                            {@const barWidth =
-                                (cupMissedCount / cupChartData.maxCount) * cupChartData.maxBarWidth}
+                            {const i = $derived(cupDistribution.length)}
+                            {const y = $derived(
+                                i * (cupChartData.barHeight + cupChartData.barSpacing)
+                            )}
+                            {const barWidth = $derived(
+                                (cupMissedCount / cupChartData.maxCount) * cupChartData.maxBarWidth
+                            )}
 
                             <!-- Label -->
                             <text

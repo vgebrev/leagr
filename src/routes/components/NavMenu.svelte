@@ -74,7 +74,9 @@
     id="nav-menu-button"
     aria-label="Menu"
     aria-haspopup="menu"
-    aria-expanded={isOpen}><DotsVerticalOutline size="lg" /></button>
+    aria-expanded={isOpen}>
+    <DotsVerticalOutline size="lg" />
+</button>
 
 <!-- triggerDelay is Flowbite's mutual open/close debounce, defaulting to 200ms to keep
      hover-triggered popovers from flickering. This menu opens on mousedown, so most of that

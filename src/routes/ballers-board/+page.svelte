@@ -251,8 +251,9 @@
             <TableHead class="dark:text-gray-300">
                 <TableHeadCell class="w-6 px-1 py-1.5 text-center">#</TableHeadCell>
                 <TableHeadCell
-                    class="w-full max-w-0 overflow-hidden px-0 py-1.5 font-bold text-ellipsis text-gray-900 dark:text-white"
-                    >Player</TableHeadCell>
+                    class="w-full max-w-0 overflow-hidden px-0 py-1.5 font-bold text-ellipsis text-gray-900 dark:text-white">
+                    Player
+                </TableHeadCell>
                 {#each cols as col (col.key)}
                     <TableHeadCell
                         class={`${col.width} cursor-pointer px-1 py-1.5 text-right select-none ${
@@ -280,7 +281,7 @@
                             </span>
                         </TableBodyCell>
                         {#each cols as col (col.key)}
-                            {@const Icon = statIcons[col.key]}
+                            {const Icon = $derived(statIcons[col.key])}
                             <TableBodyCell
                                 class={`${col.width} px-1 py-1.5 text-right ${col.key === 'total' || sortCol === col.key ? 'font-bold text-gray-900 dark:text-white' : 'text-gray-500 dark:text-gray-300'}`}>
                                 <span class="flex items-center justify-end gap-0.5">

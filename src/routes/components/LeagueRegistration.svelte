@@ -156,7 +156,9 @@
     <div>
         <Label
             for="subdomain"
-            class="mb-2 text-sm font-medium text-gray-900 dark:text-white">League URL</Label>
+            class="mb-2 text-sm font-medium text-gray-900 dark:text-white">
+            League URL
+        </Label>
         <div class="flex items-center space-x-2">
             <span class="text-sm text-gray-500 dark:text-gray-300">{urlProtocol}//</span>
             <Input
@@ -179,7 +181,9 @@
     <div>
         <Label
             for="name"
-            class="mb-2 text-sm font-medium text-gray-900 dark:text-white">League Name</Label>
+            class="mb-2 text-sm font-medium text-gray-900 dark:text-white">
+            League Name
+        </Label>
         <Input
             id="name"
             type="text"
@@ -216,7 +220,9 @@
     <div>
         <Label
             for="accessCode"
-            class="mb-2 text-sm font-medium text-gray-900 dark:text-white">Access Code</Label>
+            class="mb-2 text-sm font-medium text-gray-900 dark:text-white">
+            Access Code
+        </Label>
         <div class="flex w-full items-center space-x-2">
             <Input
                 id="accessCode"
@@ -237,7 +243,8 @@
         <Alert class="glass mt-2 flex items-center border">
             <ExclamationCircleSolid /><span>
                 <span class="font-bold">Important!</span> Remember this code and share it with players
-                to join your league!</span>
+                to join your league!
+            </span>
         </Alert>
     </div>
 
@@ -245,7 +252,9 @@
     <div>
         <Label
             for="adminCode"
-            class="mb-2 text-sm font-medium text-gray-900 dark:text-white">Admin Code</Label>
+            class="mb-2 text-sm font-medium text-gray-900 dark:text-white">
+            Admin Code
+        </Label>
         <div class="flex w-full items-center space-x-2">
             <Input
                 id="adminCode"
@@ -266,7 +275,8 @@
         <Alert class="glass mt-2 flex items-center border">
             <ExclamationCircleSolid /><span>
                 <span class="font-bold">Keep this private.</span> This code grants full admin control
-                and should not be shared with participants.</span>
+                and should not be shared with participants.
+            </span>
         </Alert>
     </div>
 
@@ -274,8 +284,9 @@
     <div>
         <Label
             for="ownerEmail"
-            class="mb-2 text-sm font-medium text-gray-900 dark:text-white"
-            >Organiser Email <span class="text-gray-400">(optional)</span></Label>
+            class="mb-2 text-sm font-medium text-gray-900 dark:text-white">
+            Organiser Email <span class="text-gray-400">(optional)</span>
+        </Label>
         <Input
             id="ownerEmail"
             type="email"

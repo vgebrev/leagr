@@ -690,15 +690,17 @@
                             <div
                                 class="flex min-w-0 flex-1 flex-wrap gap-x-1 text-xs text-gray-600 dark:text-gray-400">
                                 {#each home as entry, i (i)}
-                                    <span class="whitespace-nowrap"
-                                        >{entry}{#if i < home.length - 1},{/if}</span>
+                                    <span class="whitespace-nowrap">
+                                        {entry}{#if i < home.length - 1},{/if}
+                                    </span>
                                 {/each}
                             </div>
                             <div
                                 class="flex min-w-0 flex-1 flex-wrap justify-end gap-x-1 text-right text-xs text-gray-600 dark:text-gray-400">
                                 {#each away as entry, i (i)}
-                                    <span class="whitespace-nowrap"
-                                        >{entry}{#if i < away.length - 1},{/if}</span>
+                                    <span class="whitespace-nowrap">
+                                        {entry}{#if i < away.length - 1},{/if}
+                                    </span>
                                 {/each}
                             </div>
                             {#if away.length > 0}<Icon
@@ -750,7 +752,9 @@
                         color="alternative"
                         size="xs"
                         class="me-auto p-1"
-                        href={prevUrl}><AngleLeftOutline class="h-3 w-3" /></Button>
+                        href={prevUrl}>
+                        <AngleLeftOutline class="h-3 w-3" />
+                    </Button>
                     <TeamBadge
                         teamName={nextMatchInfo.home}
                         className="min-w-0 flex-1"
@@ -765,8 +769,8 @@
                         outline={true}
                         color="alternative"
                         href={nextMatchInfo.url}
-                        class="ms-auto p-1"
-                        ><AngleRightOutline class="h-3 w-3" />
+                        class="ms-auto p-1">
+                        <AngleRightOutline class="h-3 w-3" />
                     </Button>
                 </div>
             </div>
@@ -778,7 +782,9 @@
                     color="alternative"
                     size="xs"
                     class="me-auto p-1"
-                    href={prevUrl}><AngleLeftOutline class="h-3 w-3" /></Button>
+                    href={prevUrl}>
+                    <AngleLeftOutline class="h-3 w-3" />
+                </Button>
                 <p class="text-sm text-gray-300">{completionState.message}</p>
                 <Button
                     size="xs"

@@ -4,13 +4,16 @@
 #   docker buildx imagetools inspect <tag> --format '{{.Manifest.Digest}}'
 
 # --- Stage 1: Build the app ---
-FROM node:24-alpine@sha256:ebfe2f90462722a7a4de65e91990e97fe0d401c70e0e762c5b53302f905ec1c1 AS builder
+FROM node:26-alpine@sha256:5f34ae846dc28d3666d2929d94301a3cf79ca946c36f467525ee869dfb171e33 AS builder
 
 WORKDIR /app
 
 COPY package.json package-lock.json ./
 
-RUN npm ci
+# npm silently skips an optional dependency whose download fails, and sharp's native
+# binaries are optional. Load sharp in the same step, so that a partial install fails here
+# instead of being cached (or, in the prod-deps stage, shipped).
+RUN npm ci && node -e "require('sharp')"
 
 COPY . .
 
@@ -19,11 +22,11 @@ RUN mkdir -p /app/data
 RUN mkdir -p /app/logs
 
 # --- Stage 2: Install only production dependencies ---
-# Must be a glibc base matching the distroless debian-12 runtime below. sharp's
+# Must be a glibc base matching the distroless debian-13 runtime below. sharp's
 # prebuilt binaries are libc-specific, and npm only installs the variant matching
 # the build platform, so installing here on alpine (musl) ships binaries the
 # runtime cannot load.
-FROM node:24-bookworm-slim@sha256:2fe369e969550cde8e867afc3fe370b260140cab4a23d467074295b42163d553 AS prod-deps
+FROM node:26-trixie-slim@sha256:a74d637856659a6f5bb7e8e815a0c9c0be1901711ae0d0279c1e8a53e8d0c27e AS prod-deps
 
 WORKDIR /app
 
@@ -33,12 +36,12 @@ COPY package.json package-lock.json ./
 # only dependency with one and it is darwin-only), so refusing to run them
 # closes the postinstall supply-chain vector. Do NOT add this to the builder
 # stage above - the build depends on `prepare` running `svelte-kit sync`.
-RUN npm ci --omit=dev --ignore-scripts
+RUN npm ci --omit=dev --ignore-scripts && node -e "require('sharp')"
 
 # --- Stage 3: Final minimal image (distroless, nonroot) ---
 # The :nonroot variant runs as uid/gid 65532 instead of root. Baking it into the
 # image means the container stays unprivileged even if run without --user.
-FROM gcr.io/distroless/nodejs24-debian12:nonroot@sha256:14d42e2511532589a7c7e01a753667a74fcc96266e137e8125006b87b0c32d0a
+FROM gcr.io/distroless/nodejs26-debian13:nonroot@sha256:1999add58ac3e8267655ac284abb7a518edd4bc39c2d41fa77beb50844421661
 
 WORKDIR /app
 
@@ -57,7 +60,7 @@ CMD ["build"]
 # --- Stage 3 (Alt): Debug image (node alpine) ---
 # Swap in when you need a shell in the running container. Note this reverts to
 # root and to a musl base, so it is for local debugging only - never deploy it.
-#FROM node:24-alpine
+#FROM node:26-alpine
 #
 #WORKDIR /app
 #

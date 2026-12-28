@@ -81,7 +81,9 @@
         <div>
             <Label
                 for="access-code"
-                class="mb-2">Access Code</Label>
+                class="mb-2">
+                Access Code
+            </Label>
             <Input
                 id="access-code"
                 type="text"

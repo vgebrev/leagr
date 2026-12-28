@@ -68,9 +68,9 @@
                 <div>
                     <p class="mb-1 text-sm font-semibold dark:text-white">
                         {section.title}{#if section.note}<span
-                                class="ml-1 font-normal text-gray-500 dark:text-gray-400"
-                                >({section.note})</span
-                            >{/if}
+                                class="ml-1 font-normal text-gray-500 dark:text-gray-400">
+                                ({section.note})
+                            </span>{/if}
                     </p>
                     <ul class="flex flex-col gap-1">
                         {#each section.awarded as item (item)}

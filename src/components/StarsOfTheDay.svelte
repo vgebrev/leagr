@@ -355,9 +355,9 @@
         <div
             class="grid grid-cols-[auto_1fr_auto] items-center gap-x-2 border-t border-t-gray-200 dark:border-t-gray-700">
             {#each awards as award, i (i)}
-                {@const AwardIcon = award.icon}
-                {@const winner = award.players[0]}
-                {@const runner = award.players.slice(1)}
+                {const AwardIcon = $derived(award.icon)}
+                {const winner = $derived(award.players[0])}
+                {const runner = $derived(award.players.slice(1))}
                 {#if winner}
                     <!-- Divider -->
                     {#if i > 0}
@@ -402,7 +402,8 @@
                     <span class="mb-2 self-center text-sm text-nowrap dark:text-white">
                         <span class="font-bold">{award.stat(winner)}</span>
                         <span class="font-normal text-gray-500 dark:text-gray-400">
-                            {award.statLabel}</span>
+                            {award.statLabel}
+                        </span>
                     </span>
 
                     <!-- Runners-up: col-span-3 subgrid slide wrapper -->
@@ -428,7 +429,8 @@
                                 <span class="mb-1 self-center text-sm text-nowrap dark:text-white">
                                     <span class="font-bold">{award.stat(player)}</span>
                                     <span class="font-normal text-gray-500 dark:text-gray-400">
-                                        {award.statLabel}</span>
+                                        {award.statLabel}
+                                    </span>
                                 </span>
                             {/each}
                         </div>

@@ -237,7 +237,9 @@
     <div class="mb-2">
         <Label
             for="fantasy-team-name"
-            class="mb-1 text-sm">Squad name</Label>
+            class="mb-1 text-sm">
+            Squad name
+        </Label>
         <Input
             id="fantasy-team-name"
             bind:value={teamName}

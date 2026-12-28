@@ -74,17 +74,19 @@
 </script>
 
 <div class="flex flex-col gap-2">
-    <span class="block text-sm font-medium text-gray-700 rtl:text-right dark:text-gray-200"
-        >{label}</span>
+    <span class="block text-sm font-medium text-gray-700 rtl:text-right dark:text-gray-200">
+        {label}
+    </span>
     <Listgroup class="glass w-full gap-0 dark:text-gray-300">
         {#each players as player, i (i)}
             <ListgroupItem class="flex gap-2 p-1 ps-2">
                 <button
                     onclick={() => onPlayerClick?.(player)}
-                    class="max-w-100 cursor-pointer overflow-hidden text-nowrap overflow-ellipsis whitespace-nowrap hover:underline"
-                    >{i + 1}. {player}</button>
+                    class="max-w-100 cursor-pointer overflow-hidden text-nowrap overflow-ellipsis whitespace-nowrap hover:underline">
+                    {i + 1}. {player}
+                </button>
                 {#if onremove}
-                    {@const actions = [
+                    {const actions = $derived([
                         ...(onmove && sourceList && destinationList
                             ? [
                                   action(
@@ -104,7 +106,7 @@
                             showRenameModal = true;
                         }),
                         action('remove', 'Remove', () => onremove(player))
-                    ]}
+                    ])}
                     <PlayerActionsDropdown
                         {actions}
                         canModifyList={Boolean(canModifyList) &&
