@@ -938,13 +938,14 @@ export class RankingsManager {
         const eloCarryOver = {};
         for (const [playerName, playerData] of Object.entries(previousRankings.players)) {
             if (playerData.elo && playerData.elo.rating !== undefined) {
-                // Find last appearance date for decay tracking across year boundary
-                const lastAppearance = this.findLastAppearance(playerData.history);
-
                 eloCarryOver[playerName] = {
                     rating: playerData.elo.rating,
                     gamesPlayed: playerData.elo.gamesPlayed || 0,
-                    lastAppearance: lastAppearance // Used for decay calculation
+                    // Decay resumes where last year's stopped. The rating already includes every
+                    // week up to lastDecayAt, so starting from the last appearance would charge
+                    // an absent player twice. Null means never decayed: count from the last game.
+                    lastDecayAt:
+                        playerData.elo.lastDecayAt ?? this.findLastAppearance(playerData.history)
                 };
             }
         }
@@ -972,7 +973,7 @@ export class RankingsManager {
             history: {},
             elo: {
                 rating: carryOverData?.rating ?? ELO_BASELINE_RATING,
-                lastDecayAt: carryOverData?.lastAppearance ?? null,
+                lastDecayAt: carryOverData?.lastDecayAt ?? null,
                 gamesPlayed: carryOverData?.gamesPlayed ?? 0 // all-time cumulative — used only for ELO maths
             }
         };

@@ -480,7 +480,7 @@ describe('Rankings Year Boundary Scenarios', () => {
             expect(updated2026.players.Dan.appearances).toBe(1); // 1 appearance in 2026
 
             // Verify decay was carried over correctly:
-            // - lastDecayAt should start from 2025-12-21 (last appearance in 2025)
+            // - lastDecayAt should start from 2025-12-21 (when 2025 last decayed him)
             // - After processing the 2026-01-25 session, it should be updated
             // - ELO gets decayed first (5 weeks @ 2% = ~1180), then game result applied
             // - Since Dan won (Blue 3-2 White), his ELO increases from the decayed value
@@ -494,6 +494,53 @@ describe('Rankings Year Boundary Scenarios', () => {
             expect(updated2026.players.Dan.elo.lastDecayAt).toBeDefined();
             // Allow it to be either the original carry-over or updated - both indicate decay mechanism worked
             expect(['2025-12-21', '2026-01-25']).toContain(updated2026.players.Dan.elo.lastDecayAt);
+        });
+
+        it('should not repeat decay the previous year already applied to an absent player', async () => {
+            // Dan last played in July, but sat through decay up to the last 2025 session.
+            const rankings2025 = {
+                lastUpdated: '2025-12-20',
+                calculatedDates: ['2025-07-05', '2025-12-20'],
+                players: {
+                    Dan: {
+                        points: 180,
+                        appearances: 25,
+                        elo: { rating: 1200, gamesPlayed: 175, lastDecayAt: '2025-12-20' },
+                        history: {
+                            '2025-07-05': { team: 'Blue', points: { total: 10 } },
+                            '2025-12-20': { ratings: { elo: 1200 } }
+                        }
+                    }
+                }
+            };
+            await fs.writeFile(
+                path.join(TEST_DATA_PATH, 'rankings-2025.json'),
+                JSON.stringify(rankings2025)
+            );
+
+            /** @param {string} date @param {string[]} blue */
+            const writeSession = (date, blue) =>
+                fs.writeFile(
+                    path.join(TEST_DATA_PATH, `${date}.json`),
+                    JSON.stringify({
+                        teams: { Blue: blue, White: ['Bob', 'Charlie'] },
+                        games: {
+                            rounds: [[{ home: 'Blue', away: 'White', homeScore: 1, awayScore: 1 }]]
+                        }
+                    })
+                );
+
+            const manager = createRankingsManager().setLeague(TEST_LEAGUE);
+            await writeSession('2026-01-03', ['Dan', 'Alice']);
+            const afterFirst = (await manager.updateRankings(2026)).players.Dan.elo.rating;
+
+            // Dan sits out the second session, so only decay moves his rating.
+            await writeSession('2026-01-10', ['Alice', 'Eve']);
+            const dan = (await manager.updateRankings(2026)).players.Dan;
+
+            // Three weeks since 2025-12-20, not 27 since his last appearance.
+            expect(dan.elo.rating).toBeCloseTo(1000 + (afterFirst - 1000) * 0.98 ** 3, 6);
+            expect(dan.elo.lastDecayAt).toBe('2026-01-10');
         });
 
         it('should carry over ELO data for all players from previous year', async () => {

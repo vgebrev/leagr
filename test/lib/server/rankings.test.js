@@ -1265,9 +1265,23 @@ describe('RankingsManager - Yearly Rankings', () => {
             const eloCarryOver = rankingsManager.loadPreviousYearElo(previousRankings);
 
             expect(eloCarryOver).toEqual({
-                Alice: { rating: 1050, gamesPlayed: 10, lastAppearance: '2024-12-21' },
-                Bob: { rating: 980, gamesPlayed: 8, lastAppearance: '2024-12-21' },
-                Charlie: { rating: 1120, gamesPlayed: 15, lastAppearance: '2024-12-28' }
+                Alice: { rating: 1050, gamesPlayed: 10, lastDecayAt: '2024-12-31' },
+                Bob: { rating: 980, gamesPlayed: 8, lastDecayAt: '2024-12-31' },
+                Charlie: { rating: 1120, gamesPlayed: 15, lastDecayAt: '2024-12-31' }
+            });
+        });
+
+        it('should fall back to the last appearance when last year never decayed the player', () => {
+            const eloCarryOver = rankingsManager.loadPreviousYearElo({
+                players: {
+                    Alice: {
+                        elo: { rating: 1050, lastDecayAt: null, gamesPlayed: 4 },
+                        history: { '2024-12-28': { team: 'Blue', points: { total: 7 } } }
+                    }
+                }
+            });
+            expect(eloCarryOver).toEqual({
+                Alice: { rating: 1050, gamesPlayed: 4, lastDecayAt: '2024-12-28' }
             });
         });
 
@@ -1306,7 +1320,7 @@ describe('RankingsManager - Yearly Rankings', () => {
             const eloCarryOver = rankingsManager.loadPreviousYearElo(previousRankings);
 
             expect(eloCarryOver).toEqual({
-                Alice: { rating: 1050, gamesPlayed: 10, lastAppearance: '2024-12-21' }
+                Alice: { rating: 1050, gamesPlayed: 10, lastDecayAt: '2024-12-31' }
             });
         });
     });
@@ -1314,8 +1328,8 @@ describe('RankingsManager - Yearly Rankings', () => {
     describe('initializePlayerWithCarryOverElo', () => {
         it('should initialize player with carried-over ELO', () => {
             const eloCarryOver = {
-                Alice: { rating: 1050, gamesPlayed: 10, lastAppearance: '2024-12-21' },
-                Bob: { rating: 980, gamesPlayed: 8, lastAppearance: '2024-12-14' }
+                Alice: { rating: 1050, gamesPlayed: 10, lastDecayAt: '2024-12-31' },
+                Bob: { rating: 980, gamesPlayed: 8, lastDecayAt: '2024-12-31' }
             };
 
             const playerData = rankingsManager.initializePlayerWithCarryOverElo(
@@ -1325,7 +1339,7 @@ describe('RankingsManager - Yearly Rankings', () => {
 
             expect(playerData.elo.rating).toBe(1050);
             expect(playerData.elo.gamesPlayed).toBe(10); // Carry over games played
-            expect(playerData.elo.lastDecayAt).toBe('2024-12-21'); // Carry over last appearance for decay
+            expect(playerData.elo.lastDecayAt).toBe('2024-12-31'); // Decay resumes from where last year's stopped
             expect(playerData.points).toBe(0);
             expect(playerData.appearances).toBe(0);
         });

@@ -492,7 +492,7 @@ declare global {
     interface EloCarryOver {
         rating: number;
         gamesPlayed: number;
-        lastAppearance?: string | null;
+        lastDecayAt?: string | null;
     }
 
     /** The Stars of the Day award categories. */
