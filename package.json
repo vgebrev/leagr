@@ -62,7 +62,7 @@
     },
     "dependencies": {
         "async-mutex": "^0.5.0",
-        "baileys": "7.2.4",
+        "baileys": "7.3.1",
         "canvas-confetti": "^1.9.4",
         "flowbite": "^5.0.0",
         "flowbite-svelte": "^1.33.1",
