@@ -789,7 +789,9 @@ export class PlayerManager {
                 }
 
                 if (lastDetailBeforeSession) {
-                    gamesPlayed = lastDetailBeforeSession.ratings?.eloGames ?? 0;
+                    const eloGames = lastDetailBeforeSession.ratings?.eloGames;
+                    gamesPlayed =
+                        (typeof eloGames === 'object' ? eloGames?.allTime : eloGames) ?? 0;
                     elo = lastDetailBeforeSession.ratings?.elo ?? DEFAULT_ELO;
                     attack = lastDetailBeforeSession.ratings?.attacking ?? DEFAULT_RATING;
                     control = lastDetailBeforeSession.ratings?.control ?? DEFAULT_RATING;
@@ -807,9 +809,12 @@ export class PlayerManager {
             // Check if player is established (based on pre-session games count)
             if (gamesPlayed >= threshold) {
                 hasEstablished = true;
-                if (weakestElo === null || elo < weakestElo) weakestElo = elo;
-                if (attack < weakestAttack) weakestAttack = attack;
-                if (control < weakestControl) weakestControl = control;
+                // All three anchors come from the one weakest player, as in the team draw
+                if (weakestElo === null || elo < weakestElo) {
+                    weakestElo = elo;
+                    weakestAttack = attack;
+                    weakestControl = control;
+                }
             }
         }
 
