@@ -9,7 +9,6 @@
     import PlayersGrid from './components/PlayersGrid.svelte';
     import SuspensionsModal from './components/SuspensionsModal.svelte';
     import PlayerModal from '#components/PlayerModal.svelte';
-    import YearRecapCard from '#components/YearRecapCard.svelte';
     import { Button } from 'flowbite-svelte';
     import { BanOutline } from 'flowbite-svelte-icons';
     import { settings } from '#lib/client/stores/settings.js';
@@ -132,6 +131,3 @@
     bind:open={showPlayerModal}
     date={data.date}
     onclose={handlePlayerModalClose} />
-
-<!-- Year recap banner: the year is pinned so it doesn't roll over on 1 January -->
-<YearRecapCard year={2026} />
